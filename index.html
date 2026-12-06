@@ -28,6 +28,7 @@
   #stageTxt{color:var(--green);font-size:15px;font-weight:bold;text-shadow:0 0 4px #000}
   #goalTxt{color:var(--red);font-size:13px;font-weight:bold;text-shadow:0 0 4px #000}
   #weaponTxt{color:var(--green);font-size:13px;margin-top:4px}
+  #herbTxt{color:#8fdc7a;font-size:12px;margin-top:2px}
   #msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#ffd633;font-size:20px;font-weight:bold;text-shadow:0 0 6px #000;opacity:0;transition:opacity .3s}
   #bossBar{position:absolute;top:60px;left:50%;transform:translateX(-50%);width:70%;max-width:360px;display:none}
   #bossBar .lbl{color:var(--red);font-size:12px;text-align:center;margin-bottom:3px;text-shadow:0 0 4px #000}
@@ -70,7 +71,8 @@
     <div id="goalTxt">OBJETIVO: SALVE A ASHLEY</div>
     <div id="hpWrap"><div id="hpBar"></div></div>
     <div id="hpTxt">LEON 100/100</div>
-    <div id="weaponTxt">HANDGUN 10/40</div>
+    <div id="weaponTxt">HANDGUN ∞</div>
+    <div id="herbTxt">ERVAS NESTA FASE: 3/3</div>
   </div>
   <div id="bossBar"><div class="lbl" id="bossLbl">FROTA DE TANQUES DO GANADO</div><div id="bossHpWrap"><div id="bossHpBar"></div></div><div id="bossCount">TANQUES RESTANTES: 0</div></div>
   <div id="msg"></div>
@@ -105,7 +107,9 @@ var leon, leonMesh, pivot, camYaw=0, camPitch=-0.22, camDist=6.5, camDistTarget=
 var ground, obstacles=[], ashley=null, tanks=[], projectiles=[];
 var MAX_TANKS = 5;
 var stage=1, hp=100, maxHp=100, weapon='Handgun', ammo=10, reserve=40, aiming=false, dead=false, won=false;
-var WEAPONS = {Handgun:{mag:10,dmg:[6,9],range:60}, Magnum:{mag:6,dmg:[35,50],range:90}};
+var WEAPONS = {Handgun:{mag:10,dmg:[6,9],range:60,infinite:true}, Magnum:{mag:6,dmg:[35,50],range:90,infinite:false}};
+var HERB_LIMIT = 3; // maximo de ervas verdes utilizaveis por fase
+var herbsUsed = 0;
 var velocity = new THREE.Vector3();
 var keys = {};
 
@@ -201,6 +205,7 @@ function buildStage(){
   var rnd = seededRandom(stage*7919+13);
   leon.position.set(0,0,18);
   camYaw = 0; camPitch = -0.22;
+  herbsUsed = 0; // reseta o limite de ervas a cada nova tentativa da fase
 
   var ax = (rnd()*18-9);
   ashley = new THREE.Group();
@@ -263,7 +268,9 @@ function updateHud(){
   $('stageTxt').textContent = 'FASE ' + stage + ' / ' + TOTAL_STAGES;
   $('hpBar').style.width = Math.max(0,hp)/maxHp*100 + '%';
   $('hpTxt').textContent = 'LEON ' + Math.max(0,hp) + '/' + maxHp;
-  $('weaponTxt').textContent = weapon.toUpperCase() + ' ' + ammo + '/' + reserve;
+  var Wnow = WEAPONS[weapon];
+  $('weaponTxt').textContent = weapon.toUpperCase() + ' ' + (Wnow.infinite ? (ammo + '/\u221E') : (ammo + '/' + reserve));
+  $('herbTxt').textContent = 'ERVAS NESTA FASE: ' + Math.max(0, HERB_LIMIT-herbsUsed) + '/' + HERB_LIMIT;
   if(tanks.length){
     var sumHp=0, sumMax=0;
     tanks.forEach(function(t){ sumHp+=Math.max(0,t.hp); sumMax+=t.maxHp; });
@@ -302,7 +309,7 @@ function reachAshley(){
 function fire(){
   if(dead||won) return;
   if(!aiming){ showMsg('MIRE PRIMEIRO'); return; }
-  if(ammo<=0){ showMsg('PENTE VAZIO'); return; }
+  if(ammo<=0){ showMsg('PENTE VAZIO - RECARREGUE'); return; } // sempre precisa recarregar, mesmo com municao infinita
   ammo--; updateHud();
   var raycaster = new THREE.Raycaster();
   raycaster.set(camera.position, camera.getWorldDirection(new THREE.Vector3()));
@@ -333,6 +340,12 @@ function reload(){
   var W = WEAPONS[weapon];
   var need = W.mag - ammo;
   if(need<=0){ showMsg('PENTE CHEIO'); return; }
+  if(W.infinite){
+    ammo = W.mag; // handgun: recarga instantanea e sem gastar reserva, municao infinita
+    showMsg('RECARREGADO (MUNIÇÃO INFINITA)');
+    updateHud();
+    return;
+  }
   if(reserve<=0){ showMsg('SEM MUNIÇÃO'); return; }
   var g = Math.min(need, reserve);
   ammo += g; reserve -= g;
@@ -423,9 +436,11 @@ function updateProjectiles(dt){
 }
 
 function useHerb(){
+  if(herbsUsed>=HERB_LIMIT){ showMsg('LIMITE DE ERVAS DA FASE ATINGIDO'); return; }
   if(hp>=maxHp){ showMsg('VIDA CHEIA'); return; }
   hp = Math.min(maxHp, hp+35);
-  showMsg('ERVA VERDE +35');
+  herbsUsed++;
+  showMsg('ERVA VERDE +35 (' + (HERB_LIMIT-herbsUsed) + ' RESTANTES)');
   updateHud();
 }
 
@@ -624,4 +639,3 @@ $('restartBtn').addEventListener('click', restart);
 </script>
 </body>
 </html>
-
