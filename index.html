@@ -167,7 +167,7 @@ function clearLevel(){
   if(ashley){ scene.remove(ashley); ashley=null; }
   tanks.forEach(function(t){ scene.remove(t.mesh); });
   tanks = [];
-  projectiles.forEach(function(p){ scene.remove(p.mesh); });
+  projectiles.forEach(function(p){ scene.remove(p.mesh); if(p.extra) scene.remove(p.extra); });
   projectiles = [];
 }
 
@@ -340,14 +340,20 @@ function reload(){
   updateHud();
 }
 
-function spawnProjectile(from, dir){
-  var mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22,8,8), new THREE.MeshStandardMaterial({color:0xff6a1a, emissive:0x662200}));
-  mesh.position.copy(from);
-  scene.add(mesh);
-  projectiles.push({mesh:mesh, dir:dir.clone(), life:7}); // vida longa o suficiente p/ cruzar o mapa inteiro
+function spawnMuzzleFlash(from, to){
+  // tiro hitscan: o dano ja foi aplicado no instante do disparo (ver updateTanks).
+  // isto e so o feedback visual - um traco de luz que dura uma fracao de segundo,
+  // rapido demais pra dar tempo do jogador "ver chegando".
+  var geom = new THREE.BufferGeometry().setFromPoints([from, to]);
+  var line = new THREE.Line(geom, new THREE.LineBasicMaterial({color:0xffcc33}));
+  scene.add(line);
+  var flash = new THREE.Mesh(new THREE.SphereGeometry(0.3,6,6), new THREE.MeshStandardMaterial({color:0xffee66, emissive:0xffaa00}));
+  flash.position.copy(from);
+  scene.add(flash);
+  projectiles.push({mesh:line, extra:flash, life:0.07});
 }
 
-var TANK_SPEED = 2.8;
+var TANK_SPEED = 6.4; // mais rapido que a corrida do Leon (5.2) - ele nao consegue fugir correndo
 var TANK_MELEE_RANGE = 4.2;
 
 function updateTanks(dt){
@@ -356,11 +362,22 @@ function updateTanks(dt){
     var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position);
     var dist = toLeon.length();
     var ang = Math.atan2(toLeon.x, toLeon.z);
-    t.mesh.rotation.y = ang;
+    t.mesh.rotation.y = ang; // mira sempre travada no Leon, mesmo enquanto se reposiciona
 
-    // o tanque sempre avança em direcao ao Leon ate ficar colado nele
+    // IA de duplo objetivo: 1) impedir o Leon de alcançar a Ashley 2) cacar e eliminar o Leon
+    var moveTarget = leon.position;
+    if(ashley){
+      var distLeonAshley = leon.position.distanceTo(ashley.position);
+      if(dist > 9 && distLeonAshley < dist){
+        // o Leon esta mais perto da Ashley do que do tanque: abandona a perseguicao
+        // direta e corre pra bloquear a rota entre o Leon e a Ashley
+        moveTarget = new THREE.Vector3().lerpVectors(ashley.position, leon.position, 0.4);
+      }
+      // quando o Leon esta perto o suficiente do tanque, o objetivo vira 100% matar
+    }
+
     if(dist > TANK_MELEE_RANGE){
-      var dirN = toLeon.clone().normalize();
+      var dirN = new THREE.Vector3().subVectors(moveTarget, t.mesh.position).normalize();
       var nx = t.mesh.position.x + dirN.x*TANK_SPEED*dt;
       var nz = t.mesh.position.z + dirN.z*TANK_SPEED*dt;
       var blocked = false;
@@ -378,33 +395,28 @@ function updateTanks(dt){
     t.fireCd -= dt;
     if(t.fireCd<=0){
       if(dist < TANK_MELEE_RANGE){
-        takeDamage(16);
-        t.fireCd = 0.8; // cadencia rapida no corpo a corpo
+        takeDamage(18);
+        t.fireCd = 0.7; // cadencia rapida no corpo a corpo
       } else {
-        // alcance ilimitado: dispara a qualquer distancia, sem teto de range
+        // disparo tipo hitscan: aplica o dano no mesmo instante do tiro, sem tempo de voo
+        // visivel (so um clarao rapido), alcance ilimitado, sem teto de distancia
         var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
-        var dir = new THREE.Vector3().subVectors(leon.position.clone().add(new THREE.Vector3(0,1,0)), muzzle).normalize();
-        spawnProjectile(muzzle, dir);
-        t.fireCd = 1.0 + Math.random()*0.5; // cadencia rapida e independente por tanque
+        spawnMuzzleFlash(muzzle, leon.position.clone().add(new THREE.Vector3(0,1,0)));
+        takeDamage(12 + Math.floor(Math.random()*6));
+        t.fireCd = 0.55 + Math.random()*0.35; // cadencia agressiva e independente por tanque
       }
     }
   }
 }
 
 function updateProjectiles(dt){
+  // so cuida do fade-out do flash visual do tiro hitscan; o dano ja foi aplicado no disparo
   for(var i=projectiles.length-1;i>=0;i--){
     var p = projectiles[i];
-    p.mesh.position.addScaledVector(p.dir, 18*dt);
     p.life -= dt;
-    var d = p.mesh.position.distanceTo(leon.position.clone().add(new THREE.Vector3(0,1,0)));
-    if(d < 1.0){
-      takeDamage(18);
-      scene.remove(p.mesh);
-      projectiles.splice(i,1);
-      continue;
-    }
     if(p.life<=0){
       scene.remove(p.mesh);
+      if(p.extra) scene.remove(p.extra);
       projectiles.splice(i,1);
     }
   }
@@ -612,3 +624,4 @@ $('restartBtn').addEventListener('click', restart);
 </script>
 </body>
 </html>
+
