@@ -344,26 +344,48 @@ function spawnProjectile(from, dir){
   var mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22,8,8), new THREE.MeshStandardMaterial({color:0xff6a1a, emissive:0x662200}));
   mesh.position.copy(from);
   scene.add(mesh);
-  projectiles.push({mesh:mesh, dir:dir.clone(), life:4});
+  projectiles.push({mesh:mesh, dir:dir.clone(), life:7}); // vida longa o suficiente p/ cruzar o mapa inteiro
 }
+
+var TANK_SPEED = 2.8;
+var TANK_MELEE_RANGE = 4.2;
 
 function updateTanks(dt){
   for(var i=0;i<tanks.length;i++){
     var t = tanks[i];
     var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position);
+    var dist = toLeon.length();
     var ang = Math.atan2(toLeon.x, toLeon.z);
     t.mesh.rotation.y = ang;
+
+    // o tanque sempre avança em direcao ao Leon ate ficar colado nele
+    if(dist > TANK_MELEE_RANGE){
+      var dirN = toLeon.clone().normalize();
+      var nx = t.mesh.position.x + dirN.x*TANK_SPEED*dt;
+      var nz = t.mesh.position.z + dirN.z*TANK_SPEED*dt;
+      var blocked = false;
+      for(var oi=0; oi<obstacles.length; oi++){
+        var o = obstacles[oi];
+        if(Math.abs(nx-o.position.x) < 1.7 && Math.abs(nz-o.position.z) < 1.7){ blocked = true; break; }
+      }
+      // tanques nunca colidem entre si de forma rigida (evita travar a frota), so com obstaculos do mapa
+      if(!blocked){
+        t.mesh.position.x = Math.max(-28, Math.min(28, nx));
+        t.mesh.position.z = Math.max(-28, Math.min(28, nz));
+      }
+    }
+
     t.fireCd -= dt;
     if(t.fireCd<=0){
-      var dist = toLeon.length();
-      if(dist < 3.5){
-        takeDamage(14);
-        t.fireCd = 1.0;
-      } else if(dist < 22){
+      if(dist < TANK_MELEE_RANGE){
+        takeDamage(16);
+        t.fireCd = 0.8; // cadencia rapida no corpo a corpo
+      } else {
+        // alcance ilimitado: dispara a qualquer distancia, sem teto de range
         var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
         var dir = new THREE.Vector3().subVectors(leon.position.clone().add(new THREE.Vector3(0,1,0)), muzzle).normalize();
         spawnProjectile(muzzle, dir);
-        t.fireCd = 2.1 + Math.random()*0.6; // leve variação pra não disparar tudo em sincronia
+        t.fireCd = 1.0 + Math.random()*0.5; // cadencia rapida e independente por tanque
       }
     }
   }
@@ -372,7 +394,7 @@ function updateTanks(dt){
 function updateProjectiles(dt){
   for(var i=projectiles.length-1;i>=0;i--){
     var p = projectiles[i];
-    p.mesh.position.addScaledVector(p.dir, 12*dt);
+    p.mesh.position.addScaledVector(p.dir, 18*dt);
     p.life -= dt;
     var d = p.mesh.position.distanceTo(leon.position.clone().add(new THREE.Vector3(0,1,0)));
     if(d < 1.0){
