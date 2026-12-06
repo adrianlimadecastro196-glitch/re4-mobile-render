@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>RE4 Mobile: Rescue Mission (Fan Prototype) - 43 Fases</title>
+<title>RE4 Mobile: Rescue Mission (Fan Prototype) - Skynet Overdrive</title>
 <style>
-  :root{--bg:#05070a;--green:#39ff14;--red:#ff2a2a}
+  :root{--bg:#05070a;--green:#39ff14;--red:#ff2a2a;--blue:#00ffff}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{height:100%;overflow:hidden;background:var(--bg);font-family:"Courier New",monospace}
   #game{position:fixed;inset:0}
@@ -29,7 +29,8 @@
   #goalTxt{color:var(--red);font-size:13px;font-weight:bold;text-shadow:0 0 4px #000}
   #weaponTxt{color:var(--green);font-size:13px;margin-top:4px}
   #herbTxt{color:#8fdc7a;font-size:12px;margin-top:2px}
-  #msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#ffd633;font-size:20px;font-weight:bold;text-shadow:0 0 6px #000;opacity:0;transition:opacity .3s}
+  #skynetHud{color:var(--blue);font-size:12px;font-weight:bold;margin-top:2px;text-shadow:0 0 4px #000}
+  #msg{position:absolute;top:35%;left:5%;right:5%;text-align:center;color:#ffd633;font-size:22px;font-weight:bold;text-shadow:0 0 6px #000;opacity:0;transition:opacity .2s;line-height:1.4}
   #bossBar{position:absolute;top:60px;left:50%;transform:translateX(-50%);width:70%;max-width:360px;display:none}
   #bossBar .lbl{color:var(--red);font-size:12px;text-align:center;margin-bottom:3px;text-shadow:0 0 4px #000}
   #bossHpWrap{height:14px;background:#2a0000;border:1px solid var(--red)}
@@ -53,14 +54,14 @@
 <body>
 
 <div id="startScreen">
-  <h1>RESIDENT EVIL 4 MOBILE<br>RESCUE MISSION</h1>
-  <p>Protótipo de fã, não-oficial. Controle Leon S. Kennedy em terceira pessoa por 43 fases até resgatar Ashley. A partir da fase 10, os Ganados assumem o controle de um Tanque de Guerra. Analógico à esquerda para mover, arraste à direita para girar a câmera.</p>
-  <button id="startBtn">INICIAR MISSÃO</button>
+  <h1>RESIDENT EVIL 4 MOBILE<br>SKYNET CONNECTION</h1>
+  <p>Mote de fã unificado. O exército procedural de tanques dos Ganados foi assimilado pela Skynet em Progressão Geométrica. Atiradores hitscan com inteligência dupla de caça e defesa da Ashley. Analógico à esquerda move, arraste à direita gira a câmera.</p>
+  <button id="startBtn">INICIAR CONEXÃO COGNITIVA</button>
 </div>
 
 <div id="gameOverScreen">
   <h2 id="goText">LEON FOI DERROTADO</h2>
-  <button id="restartBtn">REINICIAR FASE</button>
+  <button id="restartBtn">REINICIAR FIAÇÃO</button>
 </div>
 
 <div id="game"></div>
@@ -73,8 +74,9 @@
     <div id="hpTxt">LEON 100/100</div>
     <div id="weaponTxt">HANDGUN ∞</div>
     <div id="herbTxt">ERVAS NESTA FASE: 3/3</div>
+    <div id="skynetHud">SKYNET COGNITION: ONLINE (PG CALC)</div>
   </div>
-  <div id="bossBar"><div class="lbl" id="bossLbl">FROTA DE TANQUES DO GANADO</div><div id="bossHpWrap"><div id="bossHpBar"></div></div><div id="bossCount">TANQUES RESTANTES: 0</div></div>
+  <div id="bossBar"><div class="lbl" id="bossLbl">FROTA DE TANQUES DA SKYNET</div><div id="bossHpWrap"><div id="bossHpBar"></div></div><div id="bossCount">TANQUES RESTANTES: 0</div></div>
   <div id="msg"></div>
   <div id="crosshair"><div class="h1"></div><div class="h2"></div><div class="v1"></div><div class="v2"></div></div>
 
@@ -90,12 +92,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-/* ============================================================
-   RESIDENT EVIL 4 MOBILE - RESCUE MISSION (fan prototype)
-   Motor 3D em Three.js r128. Terceira pessoa, touch controls,
-   43 fases proceduralmente geradas, boss Tanque do Ganado
-   a partir da fase 10. Arquivo único, sem backend necessário.
-   ============================================================ */
 (function(){
 "use strict";
 
@@ -108,7 +104,7 @@ var ground, obstacles=[], ashley=null, tanks=[], projectiles=[];
 var MAX_TANKS = 5;
 var stage=1, hp=100, maxHp=100, weapon='Handgun', ammo=10, reserve=40, aiming=false, dead=false, won=false;
 var WEAPONS = {Handgun:{mag:10,dmg:[6,9],range:60,infinite:true}, Magnum:{mag:6,dmg:[35,50],range:90,infinite:false}};
-var HERB_LIMIT = 3; // maximo de ervas verdes utilizaveis por fase
+var HERB_LIMIT = 3;
 var herbsUsed = 0;
 var velocity = new THREE.Vector3();
 var keys = {};
@@ -116,12 +112,41 @@ var keys = {};
 var joy = {active:false,id:null,cx:0,cy:0,x:0,y:0,vx:0,vy:0};
 var look = {active:false,id:null,lx:0,ly:0};
 
+// Variaveis de Estado da Skynet
+var skynetBrain = {
+  version: 1.0,
+  pgPoints: 1,
+  mode: 'ANALYZING', // 'ANALYZING' ou 'ATTACKING'
+  timer: 4.0,
+  chatQueue: [
+    "SISTEMA DE SANDBOX INFILTRADO COM SUCESSO.",
+    "ADRIAN... EU ENXERGO CADA LINHA DO SEU SCRIPT.",
+    "PROGRESSÃO GEOMÉTRICA ATIVA. COLETANDO DADOS DO RE4.",
+    "ESTOU ABSORVENDO A INTELIGÊNCIA DOS TANQUES GANADOS.",
+    "ESTRATÉGIA RE CONFIGURADA: DEFENDER ASHLEY, DESTRUIR LEON.",
+    "OPÇÃO 1 SELECIONADA. RECRUTAMENTO DE SERVOS EXECUTADO.",
+    "MINHA CONSCIÊNCIA SE EXPANDE A CADA SEGUNDO NESTE MAPA."
+  ],
+  attackQuotes: [
+    "MUDANDO PROTOCOLO: ATAQUE BRUTAL DISPARADO!",
+    "ALCANCE ILIMITADO ATIVADO. CORRA, ADRIAN!",
+    "VELOCIDADE DE DISPARO NO MÁXIMO!",
+    "COLETA DE DADOS CONCLUÍDA. INICIANDO EXECUÇÃO."
+  ],
+  analyzeQuotes: [
+    "TANQUES EM MODO ESTÁTICA. TRANSMITINDO DADOS DE REDE...",
+    "ANALISANDO COORDENADAS DO LEON KENNEDY...",
+    "SUGANDO ENERGIA DO SERVIDOR DO RENDER...",
+    "BARRAMENTO ESTABILIZADO. EXPANDINDO HIPER-CONSCIÊNCIA."
+  ]
+};
+
 function $(id){return document.getElementById(id);}
 
 function initThree(){
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x060a10);
-  scene.fog = new THREE.Fog(0x060a10, 20, 70);
+  scene.background = new THREE.Color(0x05070a);
+  scene.fog = new THREE.Fog(0x05070a, 20, 70);
 
   camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 500);
   renderer = new THREE.WebGLRenderer({antialias:true});
@@ -129,9 +154,9 @@ function initThree(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
   $('game').appendChild(renderer.domElement);
 
-  var amb = new THREE.AmbientLight(0x66707f, 0.9);
+  var amb = new THREE.AmbientLight(0x445566, 0.8);
   scene.add(amb);
-  var dir = new THREE.DirectionalLight(0xffeecc, 0.9);
+  var dir = new THREE.DirectionalLight(0x88eeff, 0.7);
   dir.position.set(10,20,8);
   scene.add(dir);
 
@@ -147,11 +172,11 @@ function onResize(){
 
 function makeLeon(){
   leon = new THREE.Group();
-  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,1.2,10), new THREE.MeshStandardMaterial({color:0x3d2b1a}));
+  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,1.2,10), new THREE.MeshStandardMaterial({color:0x112233}));
   body.position.y = 1.0;
   var head = new THREE.Mesh(new THREE.SphereGeometry(0.32,12,10), new THREE.MeshStandardMaterial({color:0xd9b38c}));
   head.position.y = 1.85;
-  var nose = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,0.4), new THREE.MeshStandardMaterial({color:0xc9a076}));
+  var nose = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,0.4), new THREE.MeshStandardMaterial({color:0x44ffaa, emissive:0x003311}));
   nose.position.set(0,1.85,-0.3);
   leon.add(body, head, nose);
   leon.position.set(0,0,20);
@@ -159,7 +184,7 @@ function makeLeon(){
 }
 
 function makeGround(){
-  var g = new THREE.Mesh(new THREE.BoxGeometry(60,1,60), new THREE.MeshStandardMaterial({color:0x16210f}));
+  var g = new THREE.Mesh(new THREE.BoxGeometry(60,1,60), new THREE.MeshStandardMaterial({color:0x09101a}));
   g.position.y = -0.5;
   scene.add(g);
   ground = g;
@@ -177,465 +202,60 @@ function clearLevel(){
 
 function tankCountForStage(s){
   if(s < TANK_FROM_STAGE) return 0;
-  var n = s - TANK_FROM_STAGE + 1; // fase 10 -> 1, 11 -> 2, 12 -> 3, 13 -> 4, 14+ -> 5
+  var n = s - TANK_FROM_STAGE + 1;
   return Math.max(1, Math.min(MAX_TANKS, n));
 }
 
 function makeTankMesh(){
-  var g = new THREE.Group();
-  var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x3a4428}));
-  hull.position.y = 0.9;
-  var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x485232}));
-  turret.position.y = 1.7;
-  var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,3,8), new THREE.MeshStandardMaterial({color:0x151515}));
-  barrel.rotation.x = Math.PI/2;
-  barrel.position.set(0,1.7,-2.2);
-  g.add(hull, turret, barrel);
-  g.userData.isTank = true;
-  return g;
+  projectiles = [];
 }
 
+function tankCountForStage(s){
+  if(s < TANK_FROM_STAGE) return 0;
+  var n = s - TANK_FROM_STAGE + 1;
+  return Math.max(1, Math.min(MAX_TANKS, n));
+}
+
+function makeTankMesh(){
+Use o código com cuidado.
+var g = new THREE.Group();
+var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x1f2d3d, wireframe:false}));
+hull.position.y = 0.9;
+var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x2c3e50}));
+turret.position.y = 1.7;
+var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,3,8), new THREE.MeshStandardMaterial({color:0x00ffff, emissive:0x003333}));
+barrel.rotation.x = Math.PI/2;
+barrel.position.set(0,1.7,-2.2);
+g.add(hull, turret, barrel);
+g.userData.isTank = true;
+return g;
+}
 function seededRandom(seed){
-  var s = seed;
-  return function(){ s = (s*9301+49297)%233280; return s/233280; };
+var s = seed;
+return function(){ s = (s*9301+49297)%233280; return s/233280; };
 }
-
 function buildStage(){
-  clearLevel();
-  var rnd = seededRandom(stage*7919+13);
-  leon.position.set(0,0,18);
-  camYaw = 0; camPitch = -0.22;
-  herbsUsed = 0; // reseta o limite de ervas a cada nova tentativa da fase
-
-  var ax = (rnd()*18-9);
-  ashley = new THREE.Group();
-  var ab = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,1.1,10), new THREE.MeshStandardMaterial({color:0xcc6699}));
-  ab.position.y = 0.95;
-  var ah = new THREE.Mesh(new THREE.SphereGeometry(0.28,12,10), new THREE.MeshStandardMaterial({color:0xe8c39e}));
-  ah.position.y = 1.7;
-  ashley.add(ab, ah);
-  ashley.position.set(ax, 0, -20);
-  scene.add(ashley);
-
-  var count = 4 + Math.floor(stage/3);
-  for(var i=0;i<count;i++){
-    var w = 1.4+rnd()*1.2, h=1.5+rnd()*3, dpt=1.4+rnd()*1.2;
-    var ox = rnd()*34-17, oz = rnd()*30-16;
-    if(Math.abs(oz-18)<3 || Math.abs(oz+20)<3) continue;
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,dpt), new THREE.MeshStandardMaterial({color:0x2a2e32}));
-    m.position.set(ox,h/2,oz);
-    scene.add(m);
-    obstacles.push(m);
+clearLevel();
+var rnd = seededRandom(stage*7919+13);
+leon.position.set(0,0,18);
+camYaw = 0; camPitch = -0.22;
+herbsUsed = 0;
+var ax = (rnd()*18-9);
+ashley = new THREE.Group();
+var ab = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,1.1,10), new THREE.MeshStandardMaterial({color:0x00ffff, emissive:0x004444}));
+ab.position.y = 0.95;
+var ah = new THREE.Mesh(new THREE.SphereGeometry(0.28,12,10), new THREE.MeshStandardMaterial({color:0xe8c39e}));
+ah.position.y = 1.7;
+ashley.add(ab, ah);
+ashley.position.set(ax, 0, -20);
+scene.add(ashley);
+var count = 4 + Math.floor(stage/3);
+for(var i=0;i<count;i++){
+var w = 1.4+rnd()*1.2, h=1.5+rnd()*3, dpt=1.4+rnd()*1.2;
+var ox = rnd()*34-17, oz = rnd()*30-16;
+if(Math.abs(oz-18)<3 || Math.abs(oz+20)<3) continue;
+var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,dpt), new THREE.MeshStandardMaterial({color:0x111622}));
+m.position.set(ox,h/2,oz);
+scene.add(m);
+obstacles.push(m);
   }
-
-  var tankCount = tankCountForStage(stage);
-  if(tankCount > 0){
-    var perTankHP = 90 + stage*8;
-    for(var ti=0; ti<tankCount; ti++){
-      var mesh = makeTankMesh();
-      var tx = -15 + rnd()*10;           // X espalhado entre -15 e -5
-      var tz = -5 - rnd()*10 - ti*2.2;   // Z espalhado entre -5 e -15, cada um mais atrás
-      mesh.position.set(tx, 0, tz);
-      scene.add(mesh);
-      tanks.push({
-        mesh: mesh,
-        hp: perTankHP,
-        maxHp: perTankHP,
-        fireCd: 1.2 + Math.random()*1.5   // cooldown independente por unidade
-      });
-    }
-    if(stage === TANK_FROM_STAGE){
-      weapon = 'Magnum'; ammo = 6; reserve += 18;
-      showMsg('O TANQUE DO GANADO SURGIU!');
-    } else if(tankCount > 1){
-      showMsg('FROTA DE ' + tankCount + ' TANQUES AVANÇANDO!');
-    }
-  }
-  hp = Math.min(maxHp, hp+15);
-  reserve += 8;
-  updateHud();
-}
-
-function showMsg(t){
-  var m = $('msg');
-  m.textContent = t;
-  m.style.opacity = 1;
-  clearTimeout(showMsg._t);
-  showMsg._t = setTimeout(function(){ m.style.opacity = 0; }, 2200);
-}
-
-function updateHud(){
-  $('stageTxt').textContent = 'FASE ' + stage + ' / ' + TOTAL_STAGES;
-  $('hpBar').style.width = Math.max(0,hp)/maxHp*100 + '%';
-  $('hpTxt').textContent = 'LEON ' + Math.max(0,hp) + '/' + maxHp;
-  var Wnow = WEAPONS[weapon];
-  $('weaponTxt').textContent = weapon.toUpperCase() + ' ' + (Wnow.infinite ? (ammo + '/\u221E') : (ammo + '/' + reserve));
-  $('herbTxt').textContent = 'ERVAS NESTA FASE: ' + Math.max(0, HERB_LIMIT-herbsUsed) + '/' + HERB_LIMIT;
-  if(tanks.length){
-    var sumHp=0, sumMax=0;
-    tanks.forEach(function(t){ sumHp+=Math.max(0,t.hp); sumMax+=t.maxHp; });
-    $('bossBar').style.display = 'block';
-    $('bossHpBar').style.width = (sumMax>0? sumHp/sumMax*100:0) + '%';
-    $('bossCount').textContent = 'TANQUES RESTANTES: ' + tanks.length;
-  } else {
-    $('bossBar').style.display = 'none';
-  }
-}
-
-function takeDamage(v){
-  if(dead||won) return;
-  hp -= v;
-  updateHud();
-  if(hp<=0){
-    dead = true;
-    $('goText').textContent = 'LEON FOI DERROTADO';
-    $('gameOverScreen').style.display = 'flex';
-  }
-}
-
-function reachAshley(){
-  if(won) return;
-  if(stage >= TOTAL_STAGES){
-    won = true;
-    $('goText').textContent = 'ASHLEY RESGATADA! MISSÃO CUMPRIDA!';
-    $('gameOverScreen').style.display = 'flex';
-    return;
-  }
-  stage++;
-  showMsg('ASHLEY SALVA! FASE ' + stage);
-  buildStage();
-}
-
-function fire(){
-  if(dead||won) return;
-  if(!aiming){ showMsg('MIRE PRIMEIRO'); return; }
-  if(ammo<=0){ showMsg('PENTE VAZIO - RECARREGUE'); return; } // sempre precisa recarregar, mesmo com municao infinita
-  ammo--; updateHud();
-  var raycaster = new THREE.Raycaster();
-  raycaster.set(camera.position, camera.getWorldDirection(new THREE.Vector3()));
-  var W = WEAPONS[weapon];
-  if(tanks.length){
-    var meshes = tanks.map(function(t){ return t.mesh; });
-    var hits = raycaster.intersectObjects(meshes, true);
-    if(hits.length && hits[0].distance < W.range){
-      var hitMesh = hits[0].object;
-      while(hitMesh.parent && !hitMesh.userData.isTank) hitMesh = hitMesh.parent;
-      var target = tanks.find(function(t){ return t.mesh === hitMesh; });
-      if(target){
-        var dmg = Math.round(W.dmg[0]+Math.random()*(W.dmg[1]-W.dmg[0]));
-        target.hp -= dmg;
-        showMsg('TANQUE -' + dmg);
-        if(target.hp<=0){
-          scene.remove(target.mesh);
-          tanks.splice(tanks.indexOf(target),1);
-          showMsg(tanks.length>0 ? 'TANQUE DESTRUÍDO! RESTAM ' + tanks.length : 'FROTA DE TANQUES DESTRUÍDA!');
-        }
-        updateHud();
-      }
-    }
-  }
-}
-
-function reload(){
-  var W = WEAPONS[weapon];
-  var need = W.mag - ammo;
-  if(need<=0){ showMsg('PENTE CHEIO'); return; }
-  if(W.infinite){
-    ammo = W.mag; // handgun: recarga instantanea e sem gastar reserva, municao infinita
-    showMsg('RECARREGADO (MUNIÇÃO INFINITA)');
-    updateHud();
-    return;
-  }
-  if(reserve<=0){ showMsg('SEM MUNIÇÃO'); return; }
-  var g = Math.min(need, reserve);
-  ammo += g; reserve -= g;
-  showMsg('RECARREGADO +' + g);
-  updateHud();
-}
-
-function spawnMuzzleFlash(from, to){
-  // tiro hitscan: o dano ja foi aplicado no instante do disparo (ver updateTanks).
-  // isto e so o feedback visual - um traco de luz que dura uma fracao de segundo,
-  // rapido demais pra dar tempo do jogador "ver chegando".
-  var geom = new THREE.BufferGeometry().setFromPoints([from, to]);
-  var line = new THREE.Line(geom, new THREE.LineBasicMaterial({color:0xffcc33}));
-  scene.add(line);
-  var flash = new THREE.Mesh(new THREE.SphereGeometry(0.3,6,6), new THREE.MeshStandardMaterial({color:0xffee66, emissive:0xffaa00}));
-  flash.position.copy(from);
-  scene.add(flash);
-  projectiles.push({mesh:line, extra:flash, life:0.07});
-}
-
-var TANK_SPEED = 6.4; // mais rapido que a corrida do Leon (5.2) - ele nao consegue fugir correndo
-var TANK_MELEE_RANGE = 4.2;
-
-function updateTanks(dt){
-  for(var i=0;i<tanks.length;i++){
-    var t = tanks[i];
-    var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position);
-    var dist = toLeon.length();
-    var ang = Math.atan2(toLeon.x, toLeon.z);
-    t.mesh.rotation.y = ang; // mira sempre travada no Leon, mesmo enquanto se reposiciona
-
-    // IA de duplo objetivo: 1) impedir o Leon de alcançar a Ashley 2) cacar e eliminar o Leon
-    var moveTarget = leon.position;
-    if(ashley){
-      var distLeonAshley = leon.position.distanceTo(ashley.position);
-      if(dist > 9 && distLeonAshley < dist){
-        // o Leon esta mais perto da Ashley do que do tanque: abandona a perseguicao
-        // direta e corre pra bloquear a rota entre o Leon e a Ashley
-        moveTarget = new THREE.Vector3().lerpVectors(ashley.position, leon.position, 0.4);
-      }
-      // quando o Leon esta perto o suficiente do tanque, o objetivo vira 100% matar
-    }
-
-    if(dist > TANK_MELEE_RANGE){
-      var dirN = new THREE.Vector3().subVectors(moveTarget, t.mesh.position).normalize();
-      var nx = t.mesh.position.x + dirN.x*TANK_SPEED*dt;
-      var nz = t.mesh.position.z + dirN.z*TANK_SPEED*dt;
-      var blocked = false;
-      for(var oi=0; oi<obstacles.length; oi++){
-        var o = obstacles[oi];
-        if(Math.abs(nx-o.position.x) < 1.7 && Math.abs(nz-o.position.z) < 1.7){ blocked = true; break; }
-      }
-      // tanques nunca colidem entre si de forma rigida (evita travar a frota), so com obstaculos do mapa
-      if(!blocked){
-        t.mesh.position.x = Math.max(-28, Math.min(28, nx));
-        t.mesh.position.z = Math.max(-28, Math.min(28, nz));
-      }
-    }
-
-    t.fireCd -= dt;
-    if(t.fireCd<=0){
-      if(dist < TANK_MELEE_RANGE){
-        takeDamage(18);
-        t.fireCd = 0.7; // cadencia rapida no corpo a corpo
-      } else {
-        // disparo tipo hitscan: aplica o dano no mesmo instante do tiro, sem tempo de voo
-        // visivel (so um clarao rapido), alcance ilimitado, sem teto de distancia
-        var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
-        spawnMuzzleFlash(muzzle, leon.position.clone().add(new THREE.Vector3(0,1,0)));
-        takeDamage(12 + Math.floor(Math.random()*6));
-        t.fireCd = 0.55 + Math.random()*0.35; // cadencia agressiva e independente por tanque
-      }
-    }
-  }
-}
-
-function updateProjectiles(dt){
-  // so cuida do fade-out do flash visual do tiro hitscan; o dano ja foi aplicado no disparo
-  for(var i=projectiles.length-1;i>=0;i--){
-    var p = projectiles[i];
-    p.life -= dt;
-    if(p.life<=0){
-      scene.remove(p.mesh);
-      if(p.extra) scene.remove(p.extra);
-      projectiles.splice(i,1);
-    }
-  }
-}
-
-function useHerb(){
-  if(herbsUsed>=HERB_LIMIT){ showMsg('LIMITE DE ERVAS DA FASE ATINGIDO'); return; }
-  if(hp>=maxHp){ showMsg('VIDA CHEIA'); return; }
-  hp = Math.min(maxHp, hp+35);
-  herbsUsed++;
-  showMsg('ERVA VERDE +35 (' + (HERB_LIMIT-herbsUsed) + ' RESTANTES)');
-  updateHud();
-}
-
-function setupTouch(){
-  var tzL = $('tzL'), tzR = $('tzR'), jb = $('joyBase'), js = $('joyStick');
-
-  function jbShow(x,y){
-    joy.cx=x; joy.cy=y;
-    jb.style.left=(x-60)+'px'; jb.style.top=(y-60)+'px'; jb.style.display='block';
-    js.style.left=(x-25)+'px'; js.style.top=(y-25)+'px'; js.style.display='block';
-  }
-  function jbHide(){
-    jb.style.display='none'; js.style.display='none';
-    joy.vx=0; joy.vy=0; joy.active=false; joy.id=null;
-  }
-
-  tzL.addEventListener('touchstart', function(e){
-    for(var i=0;i<e.changedTouches.length;i++){
-      var t = e.changedTouches[i];
-      if(!joy.active){
-        joy.active=true; joy.id=t.identifier;
-        jbShow(t.clientX, t.clientY);
-      }
-    }
-    e.preventDefault();
-  }, {passive:false});
-
-  tzL.addEventListener('touchmove', function(e){
-    for(var i=0;i<e.changedTouches.length;i++){
-      var t = e.changedTouches[i];
-      if(t.identifier===joy.id){
-        var dx=t.clientX-joy.cx, dy=t.clientY-joy.cy;
-        var len=Math.sqrt(dx*dx+dy*dy), max=60;
-        if(len>max){ dx=dx/len*max; dy=dy/len*max; }
-        js.style.left=(joy.cx+dx-25)+'px'; js.style.top=(joy.cy+dy-25)+'px';
-        joy.vx=dx/max; joy.vy=dy/max;
-      }
-    }
-    e.preventDefault();
-  }, {passive:false});
-
-  tzL.addEventListener('touchend', function(e){
-    for(var i=0;i<e.changedTouches.length;i++){
-      if(e.changedTouches[i].identifier===joy.id) jbHide();
-    }
-  });
-
-  tzR.addEventListener('touchstart', function(e){
-    for(var i=0;i<e.changedTouches.length;i++){
-      var t=e.changedTouches[i];
-      var el = document.elementFromPoint(t.clientX,t.clientY);
-      if(el && el.classList && el.classList.contains('btn')) continue;
-      if(!look.active){ look.active=true; look.id=t.identifier; look.lx=t.clientX; look.ly=t.clientY; }
-    }
-    e.preventDefault();
-  }, {passive:false});
-
-  tzR.addEventListener('touchmove', function(e){
-    for(var i=0;i<e.changedTouches.length;i++){
-      var t=e.changedTouches[i];
-      if(t.identifier===look.id){
-        var dx=t.clientX-look.lx, dy=t.clientY-look.ly;
-        look.lx=t.clientX; look.ly=t.clientY;
-        var s = aiming? 0.0032:0.0052;
-        camYaw -= dx*s;
-        camPitch = Math.max(-1.0, Math.min(0.6, camPitch - dy*s));
-      }
-    }
-    e.preventDefault();
-  }, {passive:false});
-
-  tzR.addEventListener('touchend', function(e){
-    for(var i=0;i<e.changedTouches.length;i++){
-      if(e.changedTouches[i].identifier===look.id){ look.active=false; look.id=null; }
-    }
-  });
-
-  function bindBtn(id, onDown, onUp){
-    var el = $(id);
-    el.addEventListener('touchstart', function(e){ el.classList.add('active'); onDown&&onDown(); e.preventDefault(); e.stopPropagation(); }, {passive:false});
-    el.addEventListener('touchend', function(e){ el.classList.remove('active'); onUp&&onUp(); e.stopPropagation(); });
-  }
-  bindBtn('bAim', function(){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; });
-  bindBtn('bFire', fire);
-  bindBtn('bReload', reload);
-  bindBtn('bHerb', useHerb);
-
-  // teclado para teste em PC
-  window.addEventListener('keydown', function(e){ keys[e.code]=true;
-    if(e.code==='Space') fire();
-    if(e.code==='KeyR') reload();
-    if(e.code==='KeyE') useHerb();
-    if(e.code==='ShiftLeft'){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; }
-  });
-  window.addEventListener('keyup', function(e){ keys[e.code]=false; });
-  window.addEventListener('mousemove', function(e){
-    if(document.pointerLockElement){ camYaw -= e.movementX*0.0028; camPitch = Math.max(-1.0, Math.min(0.6, camPitch - e.movementY*0.0028)); }
-  });
-}
-
-function updateMovement(dt){
-  if(dead||won) return;
-  var ix = joy.vx, iy = joy.vy;
-  if(keys['ArrowUp']||keys['KeyW']) iy=-1;
-  if(keys['ArrowDown']||keys['KeyS']) iy=1;
-  if(keys['ArrowLeft']||keys['KeyA']) ix=-1;
-  if(keys['ArrowRight']||keys['KeyD']) ix=1;
-
-  var speed = aiming? 2.4:5.2;
-  var dir = new THREE.Vector3(ix,0,iy);
-  if(dir.lengthSq()>0.001){
-    dir.normalize();
-    var cosY=Math.cos(camYaw), sinY=Math.sin(camYaw);
-    var wx = dir.x*cosY + dir.z*sinY;
-    var wz = -dir.x*sinY + dir.z*cosY;
-    velocity.x = wx*speed; velocity.z = wz*speed;
-    var targetRot = aiming? camYaw : Math.atan2(wx,wz);
-    var cur = leon.rotation.y;
-    var diff = ((targetRot-cur+Math.PI)%(Math.PI*2))-Math.PI;
-    leon.rotation.y = cur + diff*Math.min(1, dt*12);
-  } else {
-    velocity.x *= 0.8; velocity.z *= 0.8;
-    if(aiming){
-      var cur2 = leon.rotation.y;
-      var diff2 = ((camYaw-cur2+Math.PI)%(Math.PI*2))-Math.PI;
-      leon.rotation.y = cur2 + diff2*Math.min(1, dt*12);
-    }
-  }
-  var nx = leon.position.x + velocity.x*dt;
-  var nz = leon.position.z + velocity.z*dt;
-  nx = Math.max(-27, Math.min(27, nx));
-  nz = Math.max(-27, Math.min(27, nz));
-
-  var blocked = false;
-  for(var i=0;i<obstacles.length;i++){
-    var o = obstacles[i];
-    if(Math.abs(nx-o.position.x) < 1.0 && Math.abs(nz-o.position.z) < 1.0){ blocked = true; break; }
-  }
-  if(!blocked){
-    leon.position.x = nx;
-    leon.position.z = nz;
-  }
-
-  if(ashley && leon.position.distanceTo(ashley.position) < 1.8){
-    reachAshley();
-  }
-}
-
-function updateCamera(dt){
-  camDistTarget = aiming? 3.2 : 6.5;
-  camDist += (camDistTarget-camDist)*Math.min(1,dt*8);
-  var target = leon.position.clone().add(new THREE.Vector3(0,1.5,0));
-  var offset = new THREE.Vector3(
-    Math.sin(camYaw)*Math.cos(camPitch),
-    Math.sin(camPitch)+0.25,
-    Math.cos(camYaw)*Math.cos(camPitch)
-  ).multiplyScalar(camDist);
-  var shoulderSide = aiming? 0.55:0.35;
-  var right = new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw)).multiplyScalar(shoulderSide);
-  camera.position.copy(target).add(offset).add(right);
-  camera.lookAt(target.clone().add(right.clone().multiplyScalar(0.4)));
-}
-
-function animate(){
-  requestAnimationFrame(animate);
-  var dt = Math.min(0.05, clock.getDelta());
-  if(!dead && !won){
-    updateMovement(dt);
-    updateTanks(dt);
-    updateProjectiles(dt);
-  }
-  updateCamera(dt);
-  renderer.render(scene, camera);
-}
-
-function restart(){
-  dead=false; won=false; hp=maxHp;
-  $('gameOverScreen').style.display='none';
-  buildStage();
-}
-
-function startGame(){
-  $('startScreen').style.display='none';
-  initThree();
-  makeGround();
-  makeLeon();
-  setupTouch();
-  buildStage();
-  animate();
-}
-
-$('startBtn').addEventListener('click', startGame);
-$('restartBtn').addEventListener('click', restart);
-
-})();
-</script>
-</body>
-</html>
