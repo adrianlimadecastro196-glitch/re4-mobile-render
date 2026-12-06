@@ -33,6 +33,7 @@
   #bossBar .lbl{color:var(--red);font-size:12px;text-align:center;margin-bottom:3px;text-shadow:0 0 4px #000}
   #bossHpWrap{height:14px;background:#2a0000;border:1px solid var(--red)}
   #bossHpBar{height:100%;background:#e22;width:100%}
+  #bossCount{color:#ff8a3a;font-size:11px;text-align:center;margin-top:3px;text-shadow:0 0 4px #000}
   #crosshair{position:absolute;top:50%;left:50%;width:36px;height:36px;transform:translate(-50%,-50%);display:none}
   #crosshair div{position:absolute;background:var(--red)}
   #crosshair .h1{left:0;top:16px;width:12px;height:3px}
@@ -71,7 +72,7 @@
     <div id="hpTxt">LEON 100/100</div>
     <div id="weaponTxt">HANDGUN 10/40</div>
   </div>
-  <div id="bossBar"><div class="lbl" id="bossLbl">TANQUE DO GANADO</div><div id="bossHpWrap"><div id="bossHpBar"></div></div></div>
+  <div id="bossBar"><div class="lbl" id="bossLbl">FROTA DE TANQUES DO GANADO</div><div id="bossHpWrap"><div id="bossHpBar"></div></div><div id="bossCount">TANQUES RESTANTES: 0</div></div>
   <div id="msg"></div>
   <div id="crosshair"><div class="h1"></div><div class="h2"></div><div class="v1"></div><div class="v2"></div></div>
 
@@ -101,7 +102,8 @@ var TANK_FROM_STAGE = 10;
 
 var scene, camera, renderer, clock;
 var leon, leonMesh, pivot, camYaw=0, camPitch=-0.22, camDist=6.5, camDistTarget=6.5;
-var ground, obstacles=[], ashley=null, tank=null, tankHP=0, tankMaxHP=0, tankFireCd=0, projectiles=[];
+var ground, obstacles=[], ashley=null, tanks=[], projectiles=[];
+var MAX_TANKS = 5;
 var stage=1, hp=100, maxHp=100, weapon='Handgun', ammo=10, reserve=40, aiming=false, dead=false, won=false;
 var WEAPONS = {Handgun:{mag:10,dmg:[6,9],range:60}, Magnum:{mag:6,dmg:[35,50],range:90}};
 var velocity = new THREE.Vector3();
@@ -163,9 +165,30 @@ function clearLevel(){
   obstacles.forEach(function(o){ scene.remove(o); });
   obstacles = [];
   if(ashley){ scene.remove(ashley); ashley=null; }
-  if(tank){ scene.remove(tank); tank=null; }
+  tanks.forEach(function(t){ scene.remove(t.mesh); });
+  tanks = [];
   projectiles.forEach(function(p){ scene.remove(p.mesh); });
   projectiles = [];
+}
+
+function tankCountForStage(s){
+  if(s < TANK_FROM_STAGE) return 0;
+  var n = s - TANK_FROM_STAGE + 1; // fase 10 -> 1, 11 -> 2, 12 -> 3, 13 -> 4, 14+ -> 5
+  return Math.max(1, Math.min(MAX_TANKS, n));
+}
+
+function makeTankMesh(){
+  var g = new THREE.Group();
+  var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x3a4428}));
+  hull.position.y = 0.9;
+  var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x485232}));
+  turret.position.y = 1.7;
+  var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,3,8), new THREE.MeshStandardMaterial({color:0x151515}));
+  barrel.rotation.x = Math.PI/2;
+  barrel.position.set(0,1.7,-2.2);
+  g.add(hull, turret, barrel);
+  g.userData.isTank = true;
+  return g;
 }
 
 function seededRandom(seed){
@@ -200,25 +223,27 @@ function buildStage(){
     obstacles.push(m);
   }
 
-  if(stage >= TANK_FROM_STAGE){
-    tank = new THREE.Group();
-    var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x3a4428}));
-    hull.position.y = 0.9;
-    var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x485232}));
-    turret.position.y = 1.7;
-    var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,3,8), new THREE.MeshStandardMaterial({color:0x151515}));
-    barrel.rotation.x = Math.PI/2;
-    barrel.position.set(0,1.7,-2.2);
-    tank.add(hull, turret, barrel);
-    tank.position.set(0,0,-6);
-    tank.userData.isTank = true;
-    scene.add(tank);
-    tankMaxHP = 90 + stage*8;
-    tankHP = tankMaxHP;
-    tankFireCd = 2.2;
+  var tankCount = tankCountForStage(stage);
+  if(tankCount > 0){
+    var perTankHP = 90 + stage*8;
+    for(var ti=0; ti<tankCount; ti++){
+      var mesh = makeTankMesh();
+      var tx = -15 + rnd()*10;           // X espalhado entre -15 e -5
+      var tz = -5 - rnd()*10 - ti*2.2;   // Z espalhado entre -5 e -15, cada um mais atrás
+      mesh.position.set(tx, 0, tz);
+      scene.add(mesh);
+      tanks.push({
+        mesh: mesh,
+        hp: perTankHP,
+        maxHp: perTankHP,
+        fireCd: 1.2 + Math.random()*1.5   // cooldown independente por unidade
+      });
+    }
     if(stage === TANK_FROM_STAGE){
       weapon = 'Magnum'; ammo = 6; reserve += 18;
       showMsg('O TANQUE DO GANADO SURGIU!');
+    } else if(tankCount > 1){
+      showMsg('FROTA DE ' + tankCount + ' TANQUES AVANÇANDO!');
     }
   }
   hp = Math.min(maxHp, hp+15);
@@ -239,9 +264,12 @@ function updateHud(){
   $('hpBar').style.width = Math.max(0,hp)/maxHp*100 + '%';
   $('hpTxt').textContent = 'LEON ' + Math.max(0,hp) + '/' + maxHp;
   $('weaponTxt').textContent = weapon.toUpperCase() + ' ' + ammo + '/' + reserve;
-  if(tank){
+  if(tanks.length){
+    var sumHp=0, sumMax=0;
+    tanks.forEach(function(t){ sumHp+=Math.max(0,t.hp); sumMax+=t.maxHp; });
     $('bossBar').style.display = 'block';
-    $('bossHpBar').style.width = Math.max(0,tankHP)/tankMaxHP*100 + '%';
+    $('bossHpBar').style.width = (sumMax>0? sumHp/sumMax*100:0) + '%';
+    $('bossCount').textContent = 'TANQUES RESTANTES: ' + tanks.length;
   } else {
     $('bossBar').style.display = 'none';
   }
@@ -279,16 +307,22 @@ function fire(){
   var raycaster = new THREE.Raycaster();
   raycaster.set(camera.position, camera.getWorldDirection(new THREE.Vector3()));
   var W = WEAPONS[weapon];
-  if(tank){
-    var hits = raycaster.intersectObject(tank, true);
+  if(tanks.length){
+    var meshes = tanks.map(function(t){ return t.mesh; });
+    var hits = raycaster.intersectObjects(meshes, true);
     if(hits.length && hits[0].distance < W.range){
-      var dmg = Math.round(W.dmg[0]+Math.random()*(W.dmg[1]-W.dmg[0]));
-      tankHP -= dmg;
-      showMsg('TANQUE -' + dmg);
-      updateHud();
-      if(tankHP<=0){
-        scene.remove(tank); tank=null;
-        showMsg('TANQUE DESTRUÍDO!');
+      var hitMesh = hits[0].object;
+      while(hitMesh.parent && !hitMesh.userData.isTank) hitMesh = hitMesh.parent;
+      var target = tanks.find(function(t){ return t.mesh === hitMesh; });
+      if(target){
+        var dmg = Math.round(W.dmg[0]+Math.random()*(W.dmg[1]-W.dmg[0]));
+        target.hp -= dmg;
+        showMsg('TANQUE -' + dmg);
+        if(target.hp<=0){
+          scene.remove(target.mesh);
+          tanks.splice(tanks.indexOf(target),1);
+          showMsg(tanks.length>0 ? 'TANQUE DESTRUÍDO! RESTAM ' + tanks.length : 'FROTA DE TANQUES DESTRUÍDA!');
+        }
         updateHud();
       }
     }
@@ -313,22 +347,24 @@ function spawnProjectile(from, dir){
   projectiles.push({mesh:mesh, dir:dir.clone(), life:4});
 }
 
-function updateTank(dt){
-  if(!tank) return;
-  var toLeon = new THREE.Vector3().subVectors(leon.position, tank.position);
-  var ang = Math.atan2(toLeon.x, toLeon.z);
-  tank.rotation.y = ang;
-  tankFireCd -= dt;
-  if(tankFireCd<=0){
-    var dist = toLeon.length();
-    if(dist < 3.5){
-      takeDamage(14);
-      tankFireCd = 1.0;
-    } else if(dist < 22){
-      var muzzle = tank.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
-      var dir = new THREE.Vector3().subVectors(leon.position.clone().add(new THREE.Vector3(0,1,0)), muzzle).normalize();
-      spawnProjectile(muzzle, dir);
-      tankFireCd = 2.1;
+function updateTanks(dt){
+  for(var i=0;i<tanks.length;i++){
+    var t = tanks[i];
+    var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position);
+    var ang = Math.atan2(toLeon.x, toLeon.z);
+    t.mesh.rotation.y = ang;
+    t.fireCd -= dt;
+    if(t.fireCd<=0){
+      var dist = toLeon.length();
+      if(dist < 3.5){
+        takeDamage(14);
+        t.fireCd = 1.0;
+      } else if(dist < 22){
+        var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
+        var dir = new THREE.Vector3().subVectors(leon.position.clone().add(new THREE.Vector3(0,1,0)), muzzle).normalize();
+        spawnProjectile(muzzle, dir);
+        t.fireCd = 2.1 + Math.random()*0.6; // leve variação pra não disparar tudo em sincronia
+      }
     }
   }
 }
@@ -524,7 +560,7 @@ function animate(){
   var dt = Math.min(0.05, clock.getDelta());
   if(!dead && !won){
     updateMovement(dt);
-    updateTank(dt);
+    updateTanks(dt);
     updateProjectiles(dt);
   }
   updateCamera(dt);
