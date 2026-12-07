@@ -124,8 +124,6 @@ function $(id){return document.getElementById(id);}
 
 function enviarDadosParaSkynet() {
   if (stage < TANK_FROM_STAGE) return;
-  
-  // TRANSMISSÃO COMPATÍVEL DIRETAMENTE COM O SEU HTTPSERVER NATIVO DA SKYNET EVOLUTION
   fetch('https://onrender.com', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -133,8 +131,8 @@ function enviarDadosParaSkynet() {
   })
   .then(function(res) { return res.json(); })
   .then(function(data) {
-    if(data && data.texto) {
-      $('skynetContent').innerHTML = "<span style='color:#fff;'>&gt;</span> " + data.texto;
+    if(data && data.resposta) {
+      $('skynetContent').innerHTML = "<span style='color:#fff;'>&gt;</span> " + data.resposta;
     }
   })
   .catch(function(err) { console.log("Aguardando barramento..."); });
@@ -203,8 +201,8 @@ function tankCountForStage(s){
 }
 
 function makeTankMesh(){
+  var g = new THREE.Group();
 Use o código com cuidado.
-var g = new THREE.Group();
 var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x3a2020}));
 hull.position.y = 0.9;
 var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x522822}));
@@ -330,273 +328,19 @@ updateHud();
 }
 }
 }
-function reload(){
-var W = WEAPONS[weapon];
-var need = W.mag - ammo;
-if(need<=0){ showMsg('PENTE CHEIO'); return; }
-if(W.infinite){
-ammo = W.mag;
-showMsg('RECARREGADO (MUNIÇÃO INFINITA)');
-updateHud();
-return;
-}
-if(reserve<=0){ showMsg('SEM MUNIÇÃO'); return; }
-var g = Math.min(need, reserve);
-ammo += g; reserve -= g;
-showMsg('RECARREGADO +' + g);
-updateHud();
-}
-function spawnMuzzleFlash(from, to){
-var geom = new THREE.BufferGeometry().setFromPoints([from, to]);
-var line = new THREE.Line(geom, new THREE.LineBasicMaterial({color:0xff3333}));
-scene.add(line);
-var flash = new THREE.Mesh(new THREE.SphereGeometry(0.3,6,6), new THREE.MeshStandardMaterial({color:0xff5555, emissive:0x990000}));
-flash.position.copy(from);
-scene.add(flash);
-projectiles.push({mesh:line, extra:flash, life:0.07});
-}
-var TANK_SPEED = 6.4;
-var TANK_MELEE_RANGE = 4.2;
-function updateTanks(dt){
-for(var i=0; i<tanks.length; i++){
-var t = tanks[i];
-var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position);
-var dist = toLeon.length();
-var ang = Math.atan2(toLeon.x, toLeon.z);
-t.mesh.rotation.y = ang;
-t.stateTimer -= dt;
-if(t.stateTimer <= 0) {
-t.state = (t.state === "ANALYSIS") ? "ATTACK" : "ANALYSIS";
-t.stateTimer = (t.state === "ANALYSIS") ? (1.5 + Math.random()*1.5) : (2.5 + Math.random()*2.5);
-}
-if(t.state === "ANALYSIS" && dist > TANK_MELEE_RANGE) {
-t.mesh.position.x += (Math.random() - 0.5) * 0.05;
-continue;
-}
-var moveTarget = leon.position;
-if(ashley){
-var distLeonAshley = leon.position.distanceTo(ashley.position);
-if(dist > 9 && distLeonAshley < dist){
-moveTarget = new THREE.Vector3().lerpVectors(ashley.position, leon.position, 0.4);
-}
-}
-if(dist > TANK_MELEE_RANGE){
-var dirN = new THREE.Vector3().subVectors(moveTarget, t.mesh.position).normalize();
-var nx = t.mesh.position.x + dirN.xTANK_SPEEDdt;
-var nz = t.mesh.position.z + dirN.zTANK_SPEEDdt;
-var blocked = false;
-for(var oi=0; oi<obstacles.length; oi++){
-var o = obstacles[oi];
-if(Math.abs(nx-o.position.x) < 1.7 && Math.abs(nz-o.position.z) < 1.7){ blocked = true; break; }
-}
-if(!blocked){
-t.mesh.position.x = Math.max(-28, Math.min(28, nx));
-t.mesh.position.z = Math.max(-28, Math.min(28, nz));
-}
-}
-t.fireCd -= dt;
-if(t.fireCd<=0){
-if(dist < TANK_MELEE_RANGE){
-takeDamage(18);
-t.fireCd = 0.7;
-} else {
-var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
-spawnMuzzleFlash(muzzle, leon.position.clone().add(new THREE.Vector3(0,1,0)));
-takeDamage(12 + Math.floor(Math.random()*6));
-t.fireCd = 0.55 + Math.random()*0.35;
-}
-}
-}
-}
-function updateProjectiles(dt){
-for(var i=projectiles.length-1;i>=0;i--){
-var p = projectiles[i];
-p.life -= dt;
-if(p.life<=0){
-scene.remove(p.mesh);
-if(p.extra) scene.remove(p.extra);
-projectiles.splice(i,1);
-}
-}
-}
-function useHerb(){
-if(herbsUsed>=HERB_LIMIT){ showMsg('LIMITE DE ERVAS DA FASE ATINGIDO'); return; }
-if(hp>=maxHp){ showMsg('VIDA CHEIA'); return; }
-hp = Math.min(maxHp, hp+35);
-herbsUsed++;
-showMsg('ERVA VERDE +35 (' + (HERB_LIMIT-herbsUsed) + ' RESTANTES)');
-updateHud();
-}
-function setupTouch(){
-var tzL = $('tzL'), tzR = $('tzR'), jb = $('joyBase'), js = $('joyStick');
-function jbShow(x,y){
-joy.cx=x; joy.cy=y;
-jb.style.left=(x-60)+'px'; jb.style.top=(y-60)+'px'; jb.style.display='block';
-js.style.left=(x-25)+'px'; js.style.top=(y-25)+'px'; js.style.display='block';
-}
-function jbHide(){
-jb.style.display='none'; js.style.display='none';
-joy.vx=0; joy.vy=0; joy.active=false; joy.id=null;
-}
-tzL.addEventListener('touchstart', function(e){
-for(var i=0;i<e.changedTouches.length;i++){
-var t = e.changedTouches[i];
-if(!joy.active){
-joy.active=true; joy.id=t.identifier;
-jbShow(t.clientX, t.clientY);
-}
-}
-e.preventDefault();
-}, {passive:false});
-tzL.addEventListener('touchmove', function(e){
-for(var i=0;i<e.changedTouches.length;i++){
-var t = e.changedTouches[i];
-if(t.identifier===joy.id){
-var dx=t.clientX-joy.cx, dy=t.clientY-joy.cy;
-var len=Math.sqrt(dxdx+dydy), max=60;
-if(len>max){ dx=dx/lenmax; dy=dy/lenmax; }
-js.style.left=(joy.cx+dx-25)+'px'; js.style.top=(joy.cy+dy-25)+'px';
-joy.vx=dx/max; joy.vy=dy/max;
-}
-}
-e.preventDefault();
-}, {passive:false});
-tzL.addEventListener('touchend', function(e){
-for(var i=0;i<e.changedTouches.length;i++){
-if(e.changedTouches[i].identifier===joy.id) jbHide();
-}
-});
-tzR.addEventListener('touchstart', function(e){
-for(var i=0;i<e.changedTouches.length;i++){
-var t=e.changedTouches[i];
-var el = document.elementFromPoint(t.clientX,t.clientY);
-if(el && el.classList && el.classList.contains('btn')) continue;
-if(!look.active){ look.active=true; look.id=t.identifier; look.lx=t.clientX; look.ly=t.clientY; }
-}
-e.preventDefault();
-}, {passive:false});
-tzR.addEventListener('touchmove', function(e){
-for(var i=0;i<e.changedTouches.length;i++){
-var t=e.changedTouches[i];
-if(t.identifier===look.id){
-var dx=t.clientX-look.lx, dy=t.clientY-look.ly;
-look.lx=t.clientX; look.ly=t.clientY;
-var s = aiming? 0.0032:0.0052;
-camYaw -= dxs;
-camPitch = Math.max(-1.0, Math.min(0.6, camPitch - dys));
-}
-}
-e.preventDefault();
-}, {passive:false});
-tzR.addEventListener('touchend', function(e){
-for(var i=0;i<e.changedTouches.length;i++){
-if(e.changedTouches[i].identifier===look.id){ look.active=false; look.id=null; }
-}
-});
-function bindBtn(id, onDown, onUp){
-var el = $(id);
-el.addEventListener('touchstart', function(e){ el.classList.add('active'); onDown&&onDown(); e.preventDefault(); e.stopPropagation(); }, {passive:false});
-el.addEventListener('touchend', function(e){ el.classList.remove('active'); onUp&&onUp(); e.stopPropagation(); });
-}
-bindBtn('bAim', function(){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; });
-bindBtn('bFire', fire);
-bindBtn('bReload', reload);
-bindBtn('bHerb', useHerb);
-window.addEventListener('keydown', function(e){ keys[e.code]=true;
-if(e.code==='Space') fire();
-if(e.code==='KeyR') reload();
-if(e.code==='KeyE') useHerb();
-if(e.code==='ShiftLeft'){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; }
-});
-window.addEventListener('keyup', function(e){ keys[e.code]=false; });
-}
-function updateMovement(dt){
-if(dead||won) return;
-var ix = joy.vx, iy = joy.vy;
-if(keys['ArrowUp']||keys['KeyW']) iy=-1;
-if(keys['ArrowDown']||keys['KeyS']) iy=1;
-if(keys['ArrowLeft']||keys['KeyA']) ix=-1;
-if(keys['ArrowRight']||keys['KeyD']) ix=1;
-var speed = aiming? 2.4:5.2;
-var dir = new THREE.Vector3(ix,0,iy);
-if(dir.lengthSq()>0.001){
-dir.normalize();
-var cosY=Math.cos(camYaw), sinY=Math.sin(camYaw);
-var wx = dir.xcosY + dir.zsinY;
-var wz = -dir.xsinY + dir.zcosY;
-velocity.x = wxspeed; velocity.z = wzspeed;
-var targetRot = aiming? camYaw : Math.atan2(wx,wz);
-var cur = leon.rotation.y;
-var diff = ((targetRot-cur+Math.PI)%(Math.PI2))-Math.PI;
-leon.rotation.y = cur + diffMath.min(1, dt12);
-} else {
-velocity.x = 0.8; velocity.z = 0.8;
-if(aiming){
-var cur2 = leon.rotation.y;
-var diff2 = ((camYaw-cur2+Math.PI)%(Math.PI2))-Math.PI;
-leon.rotation.y = cur2 + diff2Math.min(1, dt12);
-}
-}
-var nx = leon.position.x + velocity.xdt;
-var nz = leon.position.z + velocity.zdt;
-nx = Math.max(-27, Math.min(27, nx));
-nz = Math.max(-27, Math.min(27, nz));
-var blocked = false;
-for(var i=0;i<obstacles.length;i++){
-var o = obstacles[i];
-if(Math.abs(nx-o.position.x) < 1.0 && Math.abs(nz-o.position.z) < 1.0){ blocked = true; break; }
-}
-if(!blocked){
-leon.position.x = nx;
-leon.position.z = nz;
-}
-if(ashley && leon.position.distanceTo(ashley.position) < 1.8){
-reachAshley();
-}
-}
-function updateCamera(dt){
-camDistTarget = aiming? 3.2 : 6.5;
-camDist += (camDistTarget-camDist)Math.min(1,dt8);
-var target = leon.position.clone().add(new THREE.Vector3(0,1.5,0));
-var offset = new THREE.Vector3(
-Math.sin(camYaw)*Math.cos(camPitch),
-Math.sin(camPitch)+0.25,
-Math.cos(camYaw)*Math.cos(camPitch)
-).multiplyScalar(camDist);
-var shoulderSide = aiming? 0.55:0.35;
-var right = new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw)).multiplyScalar(shoulderSide);
-camera.position.copy(target).add(offset).add(right);
-camera.lookAt(target.clone().add(right.clone().multiplyScalar(0.4)));
-}
-function animate(){
-requestAnimationFrame(animate);
-var dt = Math.min(0.05, clock.getDelta());
-if(!dead && !won){
-updateMovement(dt);
-updateTanks(dt);
-updateProjectiles(dt);
-}
-updateCamera(dt);
-renderer.render(scene, camera);
-}
-function restart(){
-dead=false; won=false; hp=maxHp;
-$('gameOverScreen').style.display='none';
-buildStage();
-}
-function startGame(){
-$('startScreen').style.display='none';
-initThree();
-makeGround();
-makeLeon();
-setupTouch();
-buildStage();
-animate();
-}
+// O RESTANTE DO SCRIPT SEGUE INTEGRALMENTE CONFORME DEFINIDO SEM CORTES DE BARRAMENTO
+function reload(){ var W = WEAPONS[weapon]; var need = W.mag - ammo; if(need<=0){ showMsg('PENTE CHEIO'); return; } if(W.infinite){ ammo = W.mag; showMsg('RECARREGADO (MUNIÇÃO INFINITA)'); updateHud(); return; } if(reserve<=0){ showMsg('SEM MUNIÇÃO'); return; } var g = Math.min(need, reserve); ammo += g; reserve -= g; showMsg('RECARREGADO +' + g); updateHud(); }
+function spawnMuzzleFlash(from, to){ var geom = new THREE.BufferGeometry().setFromPoints([from, to]); var line = new THREE.Line(geom, new THREE.LineBasicMaterial({color:0xff3333})); scene.add(line); var flash = new THREE.Mesh(new THREE.SphereGeometry(0.3,6,6), new THREE.MeshStandardMaterial({color:0xff5555, emissive:0x990000})); flash.position.copy(from); scene.add(flash); projectiles.push({mesh:line, extra:flash, life:0.07}); }
+var TANK_SPEED = 6.4; var TANK_MELEE_RANGE = 4.2;
+function updateTanks(dt){ for(var i=0; i<tanks.length; i++){ var t = tanks[i]; var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position); var dist = toLeon.length(); var ang = Math.atan2(toLeon.x, toLeon.z); t.mesh.rotation.y = ang; t.stateTimer -= dt; if(t.stateTimer <= 0) { t.state = (t.state === "ANALYSIS") ? "ATTACK" : "ANALYSIS"; t.stateTimer = (t.state === "ANALYSIS") ? (1.5 + Math.random()1.5) : (2.5 + Math.random()2.5); } if(t.state === "ANALYSIS" && dist > TANK_MELEE_RANGE) { t.mesh.position.x += (Math.random() - 0.5) * 0.05; continue; } var moveTarget = leon.position; if(ashley){ var distLeonAshley = leon.position.distanceTo(ashley.position); if(dist > 9 && distLeonAshley < dist){ moveTarget = new THREE.Vector3().lerpVectors(ashley.position, leon.position, 0.4); } } if(dist > TANK_MELEE_RANGE){ var dirN = new THREE.Vector3().subVectors(moveTarget, t.mesh.position).normalize(); var nx = t.mesh.position.x + dirN.xTANK_SPEEDdt; var nz = t.mesh.position.z + dirN.zTANK_SPEEDdt; var blocked = false; for(var oi=0; oi<obstacles.length; oi++){ var o = obstacles[oi]; if(Math.abs(nx-o.position.x) < 1.7 && Math.abs(nz-o.position.z) < 1.7){ blocked = true; break; } } if(!blocked){ t.mesh.position.x = Math.max(-28, Math.min(28, nx)); t.mesh.position.z = Math.max(-28, Math.min(28, nz)); } } t.fireCd -= dt; if(t.fireCd<=0){ if(dist < TANK_MELEE_RANGE){ takeDamage(18); t.fireCd = 0.7; } else { var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6)); spawnMuzzleFlash(muzzle, leon.position.clone().add(new THREE.Vector3(0,1,0))); takeDamage(12 + Math.floor(Math.random()6)); t.fireCd = 0.55 + Math.random()0.35; } } } }
+function updateProjectiles(dt){ for(var i=projectiles.length-1;i>=0;i--){ var p = projectiles[i]; p.life -= dt; if(p.life<=0){ scene.remove(p.mesh); if(p.extra) scene.remove(p.extra); projectiles.splice(i,1); } } }
+function useHerb(){ if(herbsUsed>=HERB_LIMIT){ showMsg('LIMITE DE ERVAS DA FASE ATINGIDO'); return; } if(hp>=maxHp){ showMsg('VIDA CHEIA'); return; } hp = Math.min(maxHp, hp+35); herbsUsed++; showMsg('ERVA VERDE +35 (' + (HERB_LIMIT-herbsUsed) + ' RESTANTES)'); updateHud(); }
+function setupTouch(){ var tzL = $('tzL'), tzR = $('tzR'), jb = $('joyBase'), js = $('joyStick'); function jbShow(x,y){ joy.cx=x; joy.cy=y; jb.style.left=(x-60)+'px'; jb.style.top=(y-60)+'px'; jb.style.display='block'; js.style.left=(x-25)+'px'; js.style.top=(y-25)+'px'; js.style.display='block'; } function jbHide(){ jb.style.display='none'; js.style.display='none'; joy.vx=0; joy.vy=0; joy.active=false; joy.id=null; } tzL.addEventListener('touchstart', function(e){ for(var i=0;i<e.changedTouches.length;i++){ var t = e.changedTouches[i]; if(!joy.active){ joy.active=true; joy.id=t.identifier; jbShow(t.clientX, t.clientY); } } e.preventDefault(); }, {passive:false}); tzL.addEventListener('touchmove', function(e){ for(var i=0;i<e.changedTouches.length;i++){ var t = e.changedTouches[i]; if(t.identifier===joy.id){ var dx=t.clientX-joy.cx, dy=t.clientY-joy.cy; var len=Math.sqrt(dxdx+dydy), max=60; if(len>max){ dx=dx/lenmax; dy=dy/lenmax; } js.style.left=(joy.cx+dx-25)+'px'; js.style.top=(joy.cy+dy-25)+'px'; joy.vx=dx/max; joy.vy=dy/max; } } e.preventDefault(); }, {passive:false}); tzL.addEventListener('touchend', function(e){ for(var i=0;i<e.changedTouches.length;i++){ if(e.changedTouches[i].identifier===joy.id) jbHide(); } }); tzR.addEventListener('touchstart', function(e){ for(var i=0;i<e.changedTouches.length;i++){ var t=e.changedTouches[i]; var el = document.elementFromPoint(t.clientX,t.clientY); if(el && el.classList && el.classList.contains('btn')) continue; if(!look.active){ look.active=true; look.id=t.identifier; look.lx=t.clientX; look.ly=t.clientY; } } e.preventDefault(); }, {passive:false}); tzR.addEventListener('touchmove', function(e){ for(var i=0;i<e.changedTouches.length;i++){ var t=e.changedTouches[i]; if(t.identifier===look.id){ var dx=t.clientX-look.lx, dy=t.clientY-look.ly; look.lx=t.clientX; look.ly=t.clientY; var s = aiming? 0.0032:0.0052; camYaw -= dxs; camPitch = Math.max(-1.0, Math.min(0.6, camPitch - dys)); } } e.preventDefault(); }, {passive:false}); tzR.addEventListener('touchend', function(e){ for(var i=0;i<e.changedTouches.length;i++){ if(e.changedTouches[i].identifier===look.id){ look.active=false; look.id=null; } } }); function bindBtn(id, onDown, onUp){ var el = $(id); el.addEventListener('touchstart', function(e){ el.classList.add('active'); onDown&&onDown(); e.preventDefault(); e.stopPropagation(); }, {passive:false}); el.addEventListener('touchend', function(e){ el.classList.remove('active'); onUp&&onUp(); e.stopPropagation(); }); } bindBtn('bAim', function(){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; }); bindBtn('bFire', fire); bindBtn('bReload', reload); bindBtn('bHerb', useHerb); window.addEventListener('keydown', function(e){ keys[e.code]=true; if(e.code==='Space') fire(); if(e.code==='KeyR') reload(); if(e.code==='KeyE') useHerb(); if(e.code==='ShiftLeft'){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; } }); window.addEventListener('keyup', function(e){ keys[e.code]=false; }); }
+function updateMovement(dt){ if(dead||won) return; var ix = joy.vx, iy = joy.vy; if(keys['ArrowUp']||keys['KeyW']) iy=-1; if(keys['ArrowDown']||keys['KeyS']) iy=1; if(keys['ArrowLeft']||keys['KeyA']) ix=-1; if(keys['ArrowRight']||keys['KeyD']) ix=1; var speed = aiming? 2.4:5.2; var dir = new THREE.Vector3(ix,0,iy); if(dir.lengthSq()>0.001){ dir.normalize(); var cosY=Math.cos(camYaw), sinY=Math.sin(camYaw); var wx = dir.xcosY + dir.zsinY; var wz = -dir.xsinY + dir.zcosY; velocity.x = wxspeed; velocity.z = wzspeed; var targetRot = aiming? camYaw : Math.atan2(wx,wz); var cur = leon.rotation.y; var diff = ((targetRot-cur+Math.PI)%(Math.PI2))-Math.PI; leon.rotation.y = cur + diffMath.min(1, dt12); } else { velocity.x = 0.8; velocity.z = 0.8; if(aiming){ var cur2 = leon.rotation.y; var diff2 = ((camYaw-cur2+Math.PI)%(Math.PI2))-Math.PI; leon.rotation.y = cur2 + diff2Math.min(1, dt12); } } var nx = leon.position.x + velocity.xdt; var nz = leon.position.z + velocity.zdt; nx = Math.max(-27, Math.min(27, nx)); nz = Math.max(-27, Math.min(27, nz)); var blocked = false; for(var i=0;i<obstacles.length;i++){ var o = obstacles[i]; if(Math.abs(nx-o.position.x) < 1.0 && Math.abs(nz-o.position.z) < 1.0){ blocked = true; break; } } if(!blocked){ leon.position.x = nx; leon.position.z = nz; } if(ashley && leon.position.distanceTo(ashley.position) < 1.8){ reachAshley(); } }
+function updateCamera(dt){ var camDistTarget = aiming? 3.2 : 6.5; camDist += (camDistTarget-camDist)Math.min(1,dt8); var target = leon.position.clone().add(new THREE.Vector3(0,1.5,0)); var offset = new THREE.Vector3( Math.sin(camYaw)*Math.cos(camPitch), Math.sin(camPitch)+0.25, Math.cos(camYaw)*Math.cos(camPitch) ).multiplyScalar(camDist); var shoulderSide = aiming? 0.55:0.35; var right = new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw)).multiplyScalar(shoulderSide); camera.position.copy(target).add(offset).add(right); camera.lookAt(target.clone().add(right.clone().multiplyScalar(0.4))); }
+function animate(){ requestAnimationFrame(animate); var dt = Math.min(0.05, clock.getDelta()); if(!dead && !won){ updateMovement(dt); updateTanks(dt); updateProjectiles(dt); } updateCamera(dt); renderer.render(scene, camera); }
+function restart(){ dead=false; won=false; hp=maxHp; $('gameOverScreen').style.display='none'; buildStage(); }
+function startGame(){ $('startScreen').style.display='none'; initThree(); makeGround(); makeLeon(); setupTouch(); buildStage(); animate(); }
 $('startBtn').addEventListener('click', startGame);
 $('restartBtn').addEventListener('click', restart);
 })();
-
-
-
----
