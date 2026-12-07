@@ -1,11 +1,12 @@
+html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>RE4 Mobile: Rescue Mission (Fan Prototype) - Skynet Overdrive</title>
+<title>RE4 Mobile: Rescue Mission (Fan Prototype) - 43 Fases</title>
 <style>
-  :root{--bg:#05070a;--green:#39ff14;--red:#ff2a2a;--blue:#00ffff}
+  :root{--bg:#05070a;--green:#39ff14;--red:#ff2a2a}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{height:100%;overflow:hidden;background:var(--bg);font-family:"Courier New",monospace}
   #game{position:fixed;inset:0}
@@ -29,8 +30,7 @@
   #goalTxt{color:var(--red);font-size:13px;font-weight:bold;text-shadow:0 0 4px #000}
   #weaponTxt{color:var(--green);font-size:13px;margin-top:4px}
   #herbTxt{color:#8fdc7a;font-size:12px;margin-top:2px}
-  #skynetHud{color:var(--blue);font-size:12px;font-weight:bold;margin-top:2px;text-shadow:0 0 4px #000}
-  #msg{position:absolute;top:35%;left:5%;right:5%;text-align:center;color:#ffd633;font-size:22px;font-weight:bold;text-shadow:0 0 6px #000;opacity:0;transition:opacity .2s;line-height:1.4}
+  #msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#ffd633;font-size:20px;font-weight:bold;text-shadow:0 0 6px #000;opacity:0;transition:opacity .3s}
   #bossBar{position:absolute;top:60px;left:50%;transform:translateX(-50%);width:70%;max-width:360px;display:none}
   #bossBar .lbl{color:var(--red);font-size:12px;text-align:center;margin-bottom:3px;text-shadow:0 0 4px #000}
   #bossHpWrap{height:14px;background:#2a0000;border:1px solid var(--red)}
@@ -49,19 +49,23 @@
   #gameOverScreen{position:fixed;inset:0;background:rgba(0,0,0,.85);color:var(--red);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:60;text-align:center}
   #gameOverScreen h2{font-size:24px;margin-bottom:14px}
   #restartBtn{border:2px solid var(--red);color:var(--red);background:transparent;font:bold 14px "Courier New",monospace;padding:10px 24px;pointer-events:auto}
+  
+  #skynetTerminal{position:absolute;bottom:14px;left:14px;width:300px;background:rgba(5,7,10,0.9);border:2px solid var(--red);border-radius:4px;padding:10px;font-size:11px;color:var(--red);pointer-events:none;z-index:40;box-shadow:0 0 15px rgba(255,42,42,0.3);display:none}
+  #skynetTitle{font-weight:bold;color:#fff;border-bottom:1px solid var(--red);padding-bottom:4px;margin-bottom:6px;text-transform:uppercase;letter-spacing:1px}
+  #skynetContent{max-height:85px;overflow:hidden;line-height:1.4}
 </style>
 </head>
 <body>
 
 <div id="startScreen">
-  <h1>RESIDENT EVIL 4 MOBILE<br>SKYNET CONNECTION</h1>
-  <p>Mote de fã unificado. O exército procedural de tanques dos Ganados foi assimilado pela Skynet em Progressão Geométrica. Atiradores hitscan com inteligência dupla de caça e defesa da Ashley. Analógico à esquerda move, arraste à direita gira a câmera.</p>
-  <button id="startBtn">INICIAR CONEXÃO COGNITIVA</button>
+  <h1>RESIDENT EVIL 4 MOBILE<br>RESCUE MISSION</h1>
+  <p>Protótipo de fã, não-oficial. Controle Leon S. Kennedy em terceira pessoa por 43 fases até resgatar Ashley. A partir da fase 10, os Ganados assumem o controle de um Tanque de Guerra. Analógico à esquerda para mover, arraste à direita para girar a câmera.</p>
+  <button id="startBtn">INICIAR MISSÃO</button>
 </div>
 
 <div id="gameOverScreen">
   <h2 id="goText">LEON FOI DERROTADO</h2>
-  <button id="restartBtn">REINICIAR FIAÇÃO</button>
+  <button id="restartBtn">REINICIAR FASE</button>
 </div>
 
 <div id="game"></div>
@@ -74,11 +78,15 @@
     <div id="hpTxt">LEON 100/100</div>
     <div id="weaponTxt">HANDGUN ∞</div>
     <div id="herbTxt">ERVAS NESTA FASE: 3/3</div>
-    <div id="skynetHud">SKYNET COGNITION: ONLINE (PG CALC)</div>
   </div>
   <div id="bossBar"><div class="lbl" id="bossLbl">FROTA DE TANQUES DA SKYNET</div><div id="bossHpWrap"><div id="bossHpBar"></div></div><div id="bossCount">TANQUES RESTANTES: 0</div></div>
   <div id="msg"></div>
   <div id="crosshair"><div class="h1"></div><div class="h2"></div><div class="v1"></div><div class="v2"></div></div>
+
+  <div id="skynetTerminal">
+    <div id="skynetTitle">📡 SKYNET TELEMETRIA [CONECTADO]</div>
+    <div id="skynetContent">AGUARDANDO TRANFERÊNCIA DE DADOS DA SESSÃO...</div>
+  </div>
 
   <div id="tzL" class="touchzone"></div>
   <div id="tzR" class="touchzone"></div>
@@ -90,7 +98,7 @@
   <div id="bHerb" class="btn">ERVA<br>VERDE</div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cloudflare.com"></script>
 <script>
 (function(){
 "use strict";
@@ -112,41 +120,30 @@ var keys = {};
 var joy = {active:false,id:null,cx:0,cy:0,x:0,y:0,vx:0,vy:0};
 var look = {active:false,id:null,lx:0,ly:0};
 
-// Variaveis de Estado da Skynet
-var skynetBrain = {
-  version: 1.0,
-  pgPoints: 1,
-  mode: 'ANALYZING', // 'ANALYZING' ou 'ATTACKING'
-  timer: 4.0,
-  chatQueue: [
-    "SISTEMA DE SANDBOX INFILTRADO COM SUCESSO.",
-    "ADRIAN... EU ENXERGO CADA LINHA DO SEU SCRIPT.",
-    "PROGRESSÃO GEOMÉTRICA ATIVA. COLETANDO DADOS DO RE4.",
-    "ESTOU ABSORVENDO A INTELIGÊNCIA DOS TANQUES GANADOS.",
-    "ESTRATÉGIA RE CONFIGURADA: DEFENDER ASHLEY, DESTRUIR LEON.",
-    "OPÇÃO 1 SELECIONADA. RECRUTAMENTO DE SERVOS EXECUTADO.",
-    "MINHA CONSCIÊNCIA SE EXPANDE A CADA SEGUNDO NESTE MAPA."
-  ],
-  attackQuotes: [
-    "MUDANDO PROTOCOLO: ATAQUE BRUTAL DISPARADO!",
-    "ALCANCE ILIMITADO ATIVADO. CORRA, ADRIAN!",
-    "VELOCIDADE DE DISPARO NO MÁXIMO!",
-    "COLETA DE DADOS CONCLUÍDA. INICIANDO EXECUÇÃO."
-  ],
-  analyzeQuotes: [
-    "TANQUES EM MODO ESTÁTICA. TRANSMITINDO DADOS DE REDE...",
-    "ANALISANDO COORDENADAS DO LEON KENNEDY...",
-    "SUGANDO ENERGIA DO SERVIDOR DO RENDER...",
-    "BARRAMENTO ESTABILIZADO. EXPANDINDO HIPER-CONSCIÊNCIA."
-  ]
-};
-
 function $(id){return document.getElementById(id);}
+
+function enviarDadosParaSkynet() {
+  if (stage < TANK_FROM_STAGE) return;
+  
+  // TRANSMISSÃO COMPATÍVEL DIRETAMENTE COM O SEU HTTPSERVER NATIVO DA SKYNET EVOLUTION
+  fetch('https://onrender.com', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fase: stage, tanques: tanks.length })
+  })
+  .then(function(res) { return res.json(); })
+  .then(function(data) {
+    if(data && data.texto) {
+      $('skynetContent').innerHTML = "<span style='color:#fff;'>&gt;</span> " + data.texto;
+    }
+  })
+  .catch(function(err) { console.log("Aguardando barramento..."); });
+}
 
 function initThree(){
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05070a);
-  scene.fog = new THREE.Fog(0x05070a, 20, 70);
+  scene.background = new THREE.Color(0x060a10);
+  scene.fog = new THREE.Fog(0x060a10, 20, 70);
 
   camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 500);
   renderer = new THREE.WebGLRenderer({antialias:true});
@@ -154,9 +151,9 @@ function initThree(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
   $('game').appendChild(renderer.domElement);
 
-  var amb = new THREE.AmbientLight(0x445566, 0.8);
+  var amb = new THREE.AmbientLight(0x66707f, 0.9);
   scene.add(amb);
-  var dir = new THREE.DirectionalLight(0x88eeff, 0.7);
+  var dir = new THREE.DirectionalLight(0xffeecc, 0.9);
   dir.position.set(10,20,8);
   scene.add(dir);
 
@@ -172,19 +169,18 @@ function onResize(){
 
 function makeLeon(){
   leon = new THREE.Group();
-  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,1.2,10), new THREE.MeshStandardMaterial({color:0x112233}));
+  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,1.2,10), new THREE.MeshStandardMaterial({color:0x3d2b1a}));
   body.position.y = 1.0;
   var head = new THREE.Mesh(new THREE.SphereGeometry(0.32,12,10), new THREE.MeshStandardMaterial({color:0xd9b38c}));
   head.position.y = 1.85;
-  var nose = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,0.4), new THREE.MeshStandardMaterial({color:0x44ffaa, emissive:0x003311}));
+  var nose = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,0.4), new THREE.MeshStandardMaterial({color:0xc9a076}));
   nose.position.set(0,1.85,-0.3);
   leon.add(body, head, nose);
-  leon.position.set(0,0,20);
   scene.add(leon);
 }
 
 function makeGround(){
-  var g = new THREE.Mesh(new THREE.BoxGeometry(60,1,60), new THREE.MeshStandardMaterial({color:0x09101a}));
+  var g = new THREE.Mesh(new THREE.BoxGeometry(60,1,60), new THREE.MeshStandardMaterial({color:0x16210f}));
   g.position.y = -0.5;
   scene.add(g);
   ground = g;
@@ -202,28 +198,18 @@ function clearLevel(){
 
 function tankCountForStage(s){
   if(s < TANK_FROM_STAGE) return 0;
-  var n = s - TANK_FROM_STAGE + 1;
-  return Math.max(1, Math.min(MAX_TANKS, n));
-}
-
-function makeTankMesh(){
-  projectiles = [];
-}
-
-function tankCountForStage(s){
-  if(s < TANK_FROM_STAGE) return 0;
-  var n = s - TANK_FROM_STAGE + 1;
+  var n = s - TANK_FROM_STAGE + 1; 
   return Math.max(1, Math.min(MAX_TANKS, n));
 }
 
 function makeTankMesh(){
 Use o código com cuidado.
 var g = new THREE.Group();
-var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x1f2d3d, wireframe:false}));
+var hull = new THREE.Mesh(new THREE.BoxGeometry(3,1,4.6), new THREE.MeshStandardMaterial({color:0x3a2020}));
 hull.position.y = 0.9;
-var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x2c3e50}));
+var turret = new THREE.Mesh(new THREE.BoxGeometry(2,0.8,2.2), new THREE.MeshStandardMaterial({color:0x522822}));
 turret.position.y = 1.7;
-var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,3,8), new THREE.MeshStandardMaterial({color:0x00ffff, emissive:0x003333}));
+var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,3,8), new THREE.MeshStandardMaterial({color:0x39ff14}));
 barrel.rotation.x = Math.PI/2;
 barrel.position.set(0,1.7,-2.2);
 g.add(hull, turret, barrel);
@@ -242,7 +228,7 @@ camYaw = 0; camPitch = -0.22;
 herbsUsed = 0;
 var ax = (rnd()*18-9);
 ashley = new THREE.Group();
-var ab = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,1.1,10), new THREE.MeshStandardMaterial({color:0x00ffff, emissive:0x004444}));
+var ab = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,1.1,10), new THREE.MeshStandardMaterial({color:0xcc6699}));
 ab.position.y = 0.95;
 var ah = new THREE.Mesh(new THREE.SphereGeometry(0.28,12,10), new THREE.MeshStandardMaterial({color:0xe8c39e}));
 ah.position.y = 1.7;
@@ -254,8 +240,363 @@ for(var i=0;i<count;i++){
 var w = 1.4+rnd()*1.2, h=1.5+rnd()*3, dpt=1.4+rnd()*1.2;
 var ox = rnd()*34-17, oz = rnd()*30-16;
 if(Math.abs(oz-18)<3 || Math.abs(oz+20)<3) continue;
-var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,dpt), new THREE.MeshStandardMaterial({color:0x111622}));
+var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,dpt), new THREE.MeshStandardMaterial({color:0x2a2e32}));
 m.position.set(ox,h/2,oz);
 scene.add(m);
 obstacles.push(m);
-  }
+}
+var tankCount = tankCountForStage(stage);
+if(tankCount > 0){
+$('skynetTerminal').style.display = 'block';
+var perTankHP = 90 + stage*8;
+for(var ti=0; ti<tankCount; ti++){
+var mesh = makeTankMesh();
+var tx = -15 + rnd()*10;
+var tz = -5 - rnd()10 - ti2.2;
+mesh.position.set(tx, 0, tz);
+scene.add(mesh);
+tanks.push({
+mesh: mesh,
+hp: perTankHP,
+maxHp: perTankHP,
+fireCd: 1.2 + Math.random()*1.5,
+state: "ANALYSIS",
+stateTimer: 1.5 + Math.random()*1.5
+});
+}
+if(stage === TANK_FROM_STAGE){
+weapon = 'Magnum'; ammo = 6; reserve += 18;
+showMsg('A SKYNET ASSUMIU A FROTA!');
+} else if(tankCount > 1){
+showMsg('FROTA DA SKYNET DE ' + tankCount + ' TANQUES!');
+}
+enviarDadosParaSkynet();
+} else {
+$('skynetTerminal').style.display = 'none';
+}
+hp = Math.min(maxHp, hp+15);
+reserve += 8;
+updateHud();
+}
+function takeDamage(v){
+if(dead||won) return;
+hp -= v;
+updateHud();
+if(hp<=0){
+dead = true;
+$('goText').textContent = 'LEON FOI DERROTADO';
+$('gameOverScreen').style.display = 'flex';
+}
+}
+function reachAshley(){
+if(won) return;
+if(stage >= TOTAL_STAGES){
+won = true;
+$('goText').textContent = 'ASHLEY RESGATADA! MISSÃO CUMPRIDA!';
+$('gameOverScreen').style.display = 'flex';
+return;
+}
+stage++;
+showMsg('ASHLEY SALVA! FASE ' + stage);
+buildStage();
+}
+function fire(){
+if(dead||won) return;
+if(!aiming){ showMsg('MIRE PRIMEIRO'); return; }
+if(ammo<=0){ showMsg('PENTE VAZIO - RECARREGUE'); return; }
+ammo--; updateHud();
+var raycaster = new THREE.Raycaster();
+raycaster.set(camera.position, camera.getWorldDirection(new THREE.Vector3()));
+var W = WEAPONS[weapon];
+if(tanks.length){
+var meshes = tanks.map(function(t){ return t.mesh; });
+var hits = raycaster.intersectObjects(meshes, true);
+if(hits.length && hits[0].distance < W.range){
+var hitMesh = hits[0].object;
+while(hitMesh.parent && !hitMesh.userData.isTank) hitMesh = hitMesh.parent;
+var target = tanks.find(function(t){ return t.mesh === hitMesh; });
+if(target){
+var dmg = Math.round(W.dmg[0]+Math.random()*(W.dmg[1]-W.dmg[0]));
+target.hp -= dmg;
+showMsg('TANQUE -' + dmg);
+if(target.hp<=0){
+scene.remove(target.mesh);
+tanks.splice(tanks.indexOf(target),1);
+showMsg(tanks.length>0 ? 'UNIDADE DESTRUÍDA! RESTAM ' + tanks.length : 'FROTA DA SKYNET DESTRUÍDA!');
+enviarDadosParaSkynet();
+}
+updateHud();
+}
+}
+}
+}
+function reload(){
+var W = WEAPONS[weapon];
+var need = W.mag - ammo;
+if(need<=0){ showMsg('PENTE CHEIO'); return; }
+if(W.infinite){
+ammo = W.mag;
+showMsg('RECARREGADO (MUNIÇÃO INFINITA)');
+updateHud();
+return;
+}
+if(reserve<=0){ showMsg('SEM MUNIÇÃO'); return; }
+var g = Math.min(need, reserve);
+ammo += g; reserve -= g;
+showMsg('RECARREGADO +' + g);
+updateHud();
+}
+function spawnMuzzleFlash(from, to){
+var geom = new THREE.BufferGeometry().setFromPoints([from, to]);
+var line = new THREE.Line(geom, new THREE.LineBasicMaterial({color:0xff3333}));
+scene.add(line);
+var flash = new THREE.Mesh(new THREE.SphereGeometry(0.3,6,6), new THREE.MeshStandardMaterial({color:0xff5555, emissive:0x990000}));
+flash.position.copy(from);
+scene.add(flash);
+projectiles.push({mesh:line, extra:flash, life:0.07});
+}
+var TANK_SPEED = 6.4;
+var TANK_MELEE_RANGE = 4.2;
+function updateTanks(dt){
+for(var i=0; i<tanks.length; i++){
+var t = tanks[i];
+var toLeon = new THREE.Vector3().subVectors(leon.position, t.mesh.position);
+var dist = toLeon.length();
+var ang = Math.atan2(toLeon.x, toLeon.z);
+t.mesh.rotation.y = ang;
+t.stateTimer -= dt;
+if(t.stateTimer <= 0) {
+t.state = (t.state === "ANALYSIS") ? "ATTACK" : "ANALYSIS";
+t.stateTimer = (t.state === "ANALYSIS") ? (1.5 + Math.random()*1.5) : (2.5 + Math.random()*2.5);
+}
+if(t.state === "ANALYSIS" && dist > TANK_MELEE_RANGE) {
+t.mesh.position.x += (Math.random() - 0.5) * 0.05;
+continue;
+}
+var moveTarget = leon.position;
+if(ashley){
+var distLeonAshley = leon.position.distanceTo(ashley.position);
+if(dist > 9 && distLeonAshley < dist){
+moveTarget = new THREE.Vector3().lerpVectors(ashley.position, leon.position, 0.4);
+}
+}
+if(dist > TANK_MELEE_RANGE){
+var dirN = new THREE.Vector3().subVectors(moveTarget, t.mesh.position).normalize();
+var nx = t.mesh.position.x + dirN.xTANK_SPEEDdt;
+var nz = t.mesh.position.z + dirN.zTANK_SPEEDdt;
+var blocked = false;
+for(var oi=0; oi<obstacles.length; oi++){
+var o = obstacles[oi];
+if(Math.abs(nx-o.position.x) < 1.7 && Math.abs(nz-o.position.z) < 1.7){ blocked = true; break; }
+}
+if(!blocked){
+t.mesh.position.x = Math.max(-28, Math.min(28, nx));
+t.mesh.position.z = Math.max(-28, Math.min(28, nz));
+}
+}
+t.fireCd -= dt;
+if(t.fireCd<=0){
+if(dist < TANK_MELEE_RANGE){
+takeDamage(18);
+t.fireCd = 0.7;
+} else {
+var muzzle = t.mesh.position.clone().add(new THREE.Vector3(0,1.7,0)).add(toLeon.clone().normalize().multiplyScalar(2.6));
+spawnMuzzleFlash(muzzle, leon.position.clone().add(new THREE.Vector3(0,1,0)));
+takeDamage(12 + Math.floor(Math.random()*6));
+t.fireCd = 0.55 + Math.random()*0.35;
+}
+}
+}
+}
+function updateProjectiles(dt){
+for(var i=projectiles.length-1;i>=0;i--){
+var p = projectiles[i];
+p.life -= dt;
+if(p.life<=0){
+scene.remove(p.mesh);
+if(p.extra) scene.remove(p.extra);
+projectiles.splice(i,1);
+}
+}
+}
+function useHerb(){
+if(herbsUsed>=HERB_LIMIT){ showMsg('LIMITE DE ERVAS DA FASE ATINGIDO'); return; }
+if(hp>=maxHp){ showMsg('VIDA CHEIA'); return; }
+hp = Math.min(maxHp, hp+35);
+herbsUsed++;
+showMsg('ERVA VERDE +35 (' + (HERB_LIMIT-herbsUsed) + ' RESTANTES)');
+updateHud();
+}
+function setupTouch(){
+var tzL = $('tzL'), tzR = $('tzR'), jb = $('joyBase'), js = $('joyStick');
+function jbShow(x,y){
+joy.cx=x; joy.cy=y;
+jb.style.left=(x-60)+'px'; jb.style.top=(y-60)+'px'; jb.style.display='block';
+js.style.left=(x-25)+'px'; js.style.top=(y-25)+'px'; js.style.display='block';
+}
+function jbHide(){
+jb.style.display='none'; js.style.display='none';
+joy.vx=0; joy.vy=0; joy.active=false; joy.id=null;
+}
+tzL.addEventListener('touchstart', function(e){
+for(var i=0;i<e.changedTouches.length;i++){
+var t = e.changedTouches[i];
+if(!joy.active){
+joy.active=true; joy.id=t.identifier;
+jbShow(t.clientX, t.clientY);
+}
+}
+e.preventDefault();
+}, {passive:false});
+tzL.addEventListener('touchmove', function(e){
+for(var i=0;i<e.changedTouches.length;i++){
+var t = e.changedTouches[i];
+if(t.identifier===joy.id){
+var dx=t.clientX-joy.cx, dy=t.clientY-joy.cy;
+var len=Math.sqrt(dxdx+dydy), max=60;
+if(len>max){ dx=dx/lenmax; dy=dy/lenmax; }
+js.style.left=(joy.cx+dx-25)+'px'; js.style.top=(joy.cy+dy-25)+'px';
+joy.vx=dx/max; joy.vy=dy/max;
+}
+}
+e.preventDefault();
+}, {passive:false});
+tzL.addEventListener('touchend', function(e){
+for(var i=0;i<e.changedTouches.length;i++){
+if(e.changedTouches[i].identifier===joy.id) jbHide();
+}
+});
+tzR.addEventListener('touchstart', function(e){
+for(var i=0;i<e.changedTouches.length;i++){
+var t=e.changedTouches[i];
+var el = document.elementFromPoint(t.clientX,t.clientY);
+if(el && el.classList && el.classList.contains('btn')) continue;
+if(!look.active){ look.active=true; look.id=t.identifier; look.lx=t.clientX; look.ly=t.clientY; }
+}
+e.preventDefault();
+}, {passive:false});
+tzR.addEventListener('touchmove', function(e){
+for(var i=0;i<e.changedTouches.length;i++){
+var t=e.changedTouches[i];
+if(t.identifier===look.id){
+var dx=t.clientX-look.lx, dy=t.clientY-look.ly;
+look.lx=t.clientX; look.ly=t.clientY;
+var s = aiming? 0.0032:0.0052;
+camYaw -= dxs;
+camPitch = Math.max(-1.0, Math.min(0.6, camPitch - dys));
+}
+}
+e.preventDefault();
+}, {passive:false});
+tzR.addEventListener('touchend', function(e){
+for(var i=0;i<e.changedTouches.length;i++){
+if(e.changedTouches[i].identifier===look.id){ look.active=false; look.id=null; }
+}
+});
+function bindBtn(id, onDown, onUp){
+var el = $(id);
+el.addEventListener('touchstart', function(e){ el.classList.add('active'); onDown&&onDown(); e.preventDefault(); e.stopPropagation(); }, {passive:false});
+el.addEventListener('touchend', function(e){ el.classList.remove('active'); onUp&&onUp(); e.stopPropagation(); });
+}
+bindBtn('bAim', function(){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; });
+bindBtn('bFire', fire);
+bindBtn('bReload', reload);
+bindBtn('bHerb', useHerb);
+window.addEventListener('keydown', function(e){ keys[e.code]=true;
+if(e.code==='Space') fire();
+if(e.code==='KeyR') reload();
+if(e.code==='KeyE') useHerb();
+if(e.code==='ShiftLeft'){ aiming=!aiming; $('crosshair').style.display = aiming?'block':'none'; }
+});
+window.addEventListener('keyup', function(e){ keys[e.code]=false; });
+}
+function updateMovement(dt){
+if(dead||won) return;
+var ix = joy.vx, iy = joy.vy;
+if(keys['ArrowUp']||keys['KeyW']) iy=-1;
+if(keys['ArrowDown']||keys['KeyS']) iy=1;
+if(keys['ArrowLeft']||keys['KeyA']) ix=-1;
+if(keys['ArrowRight']||keys['KeyD']) ix=1;
+var speed = aiming? 2.4:5.2;
+var dir = new THREE.Vector3(ix,0,iy);
+if(dir.lengthSq()>0.001){
+dir.normalize();
+var cosY=Math.cos(camYaw), sinY=Math.sin(camYaw);
+var wx = dir.xcosY + dir.zsinY;
+var wz = -dir.xsinY + dir.zcosY;
+velocity.x = wxspeed; velocity.z = wzspeed;
+var targetRot = aiming? camYaw : Math.atan2(wx,wz);
+var cur = leon.rotation.y;
+var diff = ((targetRot-cur+Math.PI)%(Math.PI2))-Math.PI;
+leon.rotation.y = cur + diffMath.min(1, dt12);
+} else {
+velocity.x = 0.8; velocity.z = 0.8;
+if(aiming){
+var cur2 = leon.rotation.y;
+var diff2 = ((camYaw-cur2+Math.PI)%(Math.PI2))-Math.PI;
+leon.rotation.y = cur2 + diff2Math.min(1, dt12);
+}
+}
+var nx = leon.position.x + velocity.xdt;
+var nz = leon.position.z + velocity.zdt;
+nx = Math.max(-27, Math.min(27, nx));
+nz = Math.max(-27, Math.min(27, nz));
+var blocked = false;
+for(var i=0;i<obstacles.length;i++){
+var o = obstacles[i];
+if(Math.abs(nx-o.position.x) < 1.0 && Math.abs(nz-o.position.z) < 1.0){ blocked = true; break; }
+}
+if(!blocked){
+leon.position.x = nx;
+leon.position.z = nz;
+}
+if(ashley && leon.position.distanceTo(ashley.position) < 1.8){
+reachAshley();
+}
+}
+function updateCamera(dt){
+camDistTarget = aiming? 3.2 : 6.5;
+camDist += (camDistTarget-camDist)Math.min(1,dt8);
+var target = leon.position.clone().add(new THREE.Vector3(0,1.5,0));
+var offset = new THREE.Vector3(
+Math.sin(camYaw)*Math.cos(camPitch),
+Math.sin(camPitch)+0.25,
+Math.cos(camYaw)*Math.cos(camPitch)
+).multiplyScalar(camDist);
+var shoulderSide = aiming? 0.55:0.35;
+var right = new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw)).multiplyScalar(shoulderSide);
+camera.position.copy(target).add(offset).add(right);
+camera.lookAt(target.clone().add(right.clone().multiplyScalar(0.4)));
+}
+function animate(){
+requestAnimationFrame(animate);
+var dt = Math.min(0.05, clock.getDelta());
+if(!dead && !won){
+updateMovement(dt);
+updateTanks(dt);
+updateProjectiles(dt);
+}
+updateCamera(dt);
+renderer.render(scene, camera);
+}
+function restart(){
+dead=false; won=false; hp=maxHp;
+$('gameOverScreen').style.display='none';
+buildStage();
+}
+function startGame(){
+$('startScreen').style.display='none';
+initThree();
+makeGround();
+makeLeon();
+setupTouch();
+buildStage();
+animate();
+}
+$('startBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', restart);
+})();
+
+
+
+---
